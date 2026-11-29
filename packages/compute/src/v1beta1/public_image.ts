@@ -99,6 +99,17 @@ export interface PublicImage {
   imageFamily?: string;
   /** Whether `imageFamily` launches this image now. */
   familyCurrent?: boolean;
+  /**
+   * When a newer build of its family replaced it, and `state` became
+   * `DEPRECATED`; unset while it hasn't been replaced.
+   */
+  deprecateTime?: string;
+  /**
+   * When `state` becomes `OBSOLETE` and new launches from it are refused:
+   * its deprecation plus the platform's retention period. Unset while it
+   * hasn't been replaced.
+   */
+  obsoleteTime?: string;
 }
 
 /** A disk of a public image. */
