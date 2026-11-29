@@ -203,6 +203,17 @@ export const Image_State = {
   STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
   /** Instances can be launched from it. */
   AVAILABLE: "AVAILABLE",
+  /**
+   * A newer build replaced it in its family. A launch by its name still
+   * works; its family no longer resolves to it. A public image only.
+   */
+  DEPRECATED: "DEPRECATED",
+  /**
+   * Its retention after deprecation has passed: a new launch from it is
+   * refused with `FAILED_PRECONDITION`. Instances already launched from it
+   * run, stop and start as before. A public image only.
+   */
+  OBSOLETE: "OBSOLETE",
 } as const;
 
 /** Where the image is in its lifecycle. */
