@@ -249,6 +249,12 @@ export interface Volume {
    * encrypted.
    */
   encryption?: Encryption;
+  /**
+   * For a volume made by ImportVolume, the SHA-256 of its source file as
+   * it was served, before any conversion: 64 lowercase hex digits. Empty
+   * for a volume that wasn't imported, and while its import is under way.
+   */
+  sourceSha256?: string;
 }
 
 /** Where the volume is in its lifecycle. */
@@ -378,6 +384,15 @@ export interface ImportVolumeRequest {
    * HTTPS: it must be reachable from the platform.
    */
   sourceUrl?: string;
+  /**
+   * The SHA-256 the file at `sourceUrl` must have, as it is served and
+   * before any conversion: 64 lowercase hex digits, as in a vendor's
+   * `SHA256SUMS`. A file with another digest fails the import, with both
+   * digests in the operation's error, and leaves no usable volume. Empty
+   * to take the file as served; the volume's `sourceSha256` shows its
+   * digest either way.
+   */
+  sourceSha256?: string;
   /**
    * A UUID; a repeat with the same id returns the first request's
    * operation instead of importing twice.
