@@ -3,6 +3,7 @@
 export * from "./acl.js";
 export * from "./acl_association.js";
 export * from "./acl_rule.js";
+export * from "./customer_gateway.js";
 export * from "./floating_ip.js";
 export * from "./floating_ip_association.js";
 export * from "./internet_gateway.js";
@@ -18,3 +19,4 @@ export * from "./security_group_association.js";
 export * from "./security_group_rule.js";
 export * from "./subnet.js";
 export * from "./vpc.js";
+export * from "./vpn_gateway.js";
