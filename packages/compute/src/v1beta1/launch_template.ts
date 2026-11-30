@@ -479,6 +479,19 @@ export interface LaunchTemplateData {
    * when left unspecified.
    */
   shutdownBehavior?: ShutdownBehavior;
+  /**
+   * Data cloud-init reads at the instance's first boot, served to it as its
+   * NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64
+   * in JSON. Any format cloud-init accepts: a `#cloud-config` document, a
+   * script starting with `#!`, a MIME multipart archive, or any of them
+   * gzip-compressed; nothing but the size is checked. cloud-init merges it
+   * over the platform's own configuration, which creates `loginUser` with
+   * the key pair, so a `users` list of its own replaces that user. Anyone
+   * on the instance can read it, so it is no place for a secret. It is
+   * kept with the instance and the template version, and no response
+   * returns it. Left empty, the instance gets none.
+   */
+  userData?: string;
 }
 
 /** A disk on the machine an instance runs on. */
