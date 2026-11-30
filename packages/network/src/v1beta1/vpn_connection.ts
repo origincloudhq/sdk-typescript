@@ -85,7 +85,10 @@ export class VpnConnectionClient {
    * customer gateway of the same project, in the zone's region. Refused
    * with `INVALID_ARGUMENT` when the customer gateway doesn't suit the
    * type, and for remote prefixes that aren't allowed. The operation is
-   * done once the change is recorded.
+   * done once the change is recorded. The platform generates the
+   * connection's preshared key, and for `WIREGUARD` the gateway side's key
+   * pair; this response's `preSharedKey` is the only place the
+   * preshared key is ever shown.
    *
    * It answers with an operation to wait on, whose result is the VpnConnection.
    */
@@ -124,6 +127,33 @@ export class VpnConnectionClient {
         path: `/v1beta1/${p0}`,
         body: request.vpnConnection,
         query: query(request, ["vpnConnection.name", "vpnConnection"]),
+        idempotent: true,
+      },
+      options,
+    );
+    return new Operation<VpnConnection, OperationMetadata>(this.service, op, "origincloud.network.v1beta1.VpnConnection");
+  }
+
+  /**
+   * Replaces a VPN connection's preshared key with a newly generated one
+   * and, on a `WIREGUARD` connection, the gateway side's key pair, so its
+   * `wireguardPublicKey` changes too. The response's `preSharedKey` is
+   * the only place the new key is ever shown; a caller that loses it
+   * rotates again. The previous key stops working once the operation is
+   * done. Needs `network.vpn_connection.rotate_key` on the connection.
+   *
+   * It answers with an operation to wait on, whose result is the VpnConnection.
+   */
+  async rotateVpnConnectionKey(request: RotateVpnConnectionKeyRequest, options?: CallOptions): Promise<Operation<VpnConnection, OperationMetadata>> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["network"]);
+    const p0 = pathValue("name", n0, "projects/*/zones/*/vpnConnections/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    const op = await this.service.call<LongrunningOperation>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:rotateKey`,
+        body: request,
         idempotent: true,
       },
       options,
@@ -187,11 +217,20 @@ export interface VpnConnection {
    * Refused on a `WIREGUARD` connection.
    */
   ipsecProfile?: VpnConnection_IpsecProfile;
-  /** The preshared key both ends authenticate with. Always empty for now. */
+  /**
+   * The preshared key both ends authenticate with: 32 random bytes,
+   * base64-encoded (44 characters), as WireGuard writes a preshared key and
+   * as the far end's IPsec configuration takes it. Set only in the response
+   * that created the connection or rotated its key, and empty everywhere
+   * else: in a Get, a List, a later GetOperation of that same operation, and
+   * the response to a repeat of that request with the same `requestId`.
+   */
   preSharedKey?: string;
   /**
    * The gateway side's WireGuard public key for this connection, as
-   * WireGuard writes it, on a `WIREGUARD` connection. Always empty for now.
+   * WireGuard writes it, on a `WIREGUARD` connection: the far end's peer
+   * public key. Not a secret; generated with the connection and replaced
+   * when its key is rotated. Empty on an `IPSEC` connection.
    */
   wireguardPublicKey?: string;
   /**
@@ -322,7 +361,8 @@ export interface CreateVpnConnectionRequest {
   vpnConnection?: VpnConnection;
   /**
    * A UUID; a repeat with the same id returns the first request's
-   * operation instead of creating a second VPN connection.
+   * operation, without the preshared key, instead of creating a second VPN
+   * connection.
    */
   requestId?: string;
 }
@@ -339,6 +379,17 @@ export interface UpdateVpnConnectionRequest {
   /**
    * A UUID; a repeat with the same id returns the first request's
    * operation instead of changing the VPN connection again.
+   */
+  requestId?: string;
+}
+
+/** The request for RotateVpnConnectionKey. */
+export interface RotateVpnConnectionKeyRequest {
+  /** The VPN connection whose key to rotate. */
+  name?: string;
+  /**
+   * A UUID; a repeat with the same id returns the first request's
+   * operation, without the key, instead of rotating it again.
    */
   requestId?: string;
 }
