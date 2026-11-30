@@ -136,15 +136,19 @@ export class RouteClient {
 
 /**
  * A route: traffic to `destination` leaves through one gateway. Set exactly
- * one of `internetGateway` and `natGateway`: they are the oneof `target`.
+ * one of `internetGateway`, `natGateway` and `vpnGateway`: they are the
+ * oneof `target`.
  */
 export interface Route {
   /** The route's resource name. */
   name?: string;
   /**
-   * The destination: the IPv4 default route, written with an all-zero
-   * address and prefix length 0, or the IPv6 one, `::/0`. A route table
-   * decides only where traffic to the internet goes.
+   * The destination, a CIDR block. Which ones a route takes depends on its
+   * target: to an internet gateway, the IPv4 default route, written with an
+   * all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT
+   * gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block
+   * but the default that doesn't overlap the VPC's own IPv4 range. Any other
+   * is refused with `INVALID_ARGUMENT`.
    */
   destination?: string;
   /**
@@ -159,6 +163,15 @@ export interface Route {
    * another zone is refused with `INVALID_ARGUMENT`.
    */
   natGateway?: string;
+  /**
+   * The full name of the VPN gateway of the table's VPC to send the
+   * traffic to, for an IPv4 block that isn't the default and doesn't
+   * overlap the VPC's own IPv4 range: the network behind the gateway's
+   * tunnels. IPv6 destinations aren't taken yet. Named in the gateway's
+   * own zone; a name with another zone is refused with
+   * `INVALID_ARGUMENT`.
+   */
+  vpnGateway?: string;
 }
 
 /** The request for GetRoute. */
