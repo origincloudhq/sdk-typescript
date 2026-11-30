@@ -19,4 +19,5 @@ export * from "./security_group_association.js";
 export * from "./security_group_rule.js";
 export * from "./subnet.js";
 export * from "./vpc.js";
+export * from "./vpn_connection.js";
 export * from "./vpn_gateway.js";
