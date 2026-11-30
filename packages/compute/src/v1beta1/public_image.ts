@@ -110,6 +110,17 @@ export interface PublicImage {
    * hasn't been replaced.
    */
   obsoleteTime?: string;
+  /**
+   * The URL the image's disk file was downloaded from when the image was
+   * made. Empty for an image that doesn't record one.
+   */
+  sourceUri?: string;
+  /**
+   * The SHA-256 of the file at `sourceUri` as it was downloaded, before
+   * any conversion: 64 lowercase hex digits, comparable with the vendor's
+   * `SHA256SUMS`. Set with `sourceUri`, and empty without it.
+   */
+  sourceSha256?: string;
 }
 
 /** A disk of a public image. */
