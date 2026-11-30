@@ -254,6 +254,60 @@ export class InstanceClient {
     );
     return new Operation<Instance, OperationMetadata>(this.service, op, "origincloud.compute.v1beta1.Instance");
   }
+
+  /**
+   * Returns an instance's user data: what cloud-init in the guest reads at
+   * its first boot, as the launch or the last `SetInstanceUserData` gave
+   * it, and empty for an instance without any. Needs
+   * `compute.instance.get_user_data` on the instance; no other method
+   * shows user data, and `compute.instance.get` doesn't include it.
+   */
+  async getInstanceUserData(request: GetInstanceUserDataRequest, options?: CallOptions): Promise<InstanceUserData> {
+    const n0 = this.service.relativeName("name", request.name, ["compute"]);
+    const p0 = pathValue("name", n0, "projects/*/zones/*/instances/*/userData");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<InstanceUserData>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}`,
+        query: query(request, ["name"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
+   * Replaces an instance's user data, or removes it when `userData` is
+   * empty. Only a `STOPPED` instance's user data changes; any other state
+   * is refused with `FAILED_PRECONDITION`. The guest is served the new
+   * user data from its next start, but cloud-init runs most of it, such as
+   * a script, `packages` and `runcmd`, only once per instance, at its first
+   * boot. Needs `compute.instance.set_user_data` on the instance and, for
+   * an instance that runs as a service account,
+   * `iam.service_account.act_as` on the organization as well: user data
+   * runs as root, which can use the account's credentials. The operation
+   * is done once the change is recorded, and resolves to the instance,
+   * which doesn't show its user data.
+   *
+   * It answers with an operation to wait on, whose result is the Instance.
+   */
+  async setInstanceUserData(request: SetInstanceUserDataRequest, options?: CallOptions): Promise<Operation<Instance, OperationMetadata>> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["compute"]);
+    const p0 = pathValue("name", n0, "projects/*/zones/*/instances/*/userData");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    const op = await this.service.call<LongrunningOperation>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:set`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+    return new Operation<Instance, OperationMetadata>(this.service, op, "origincloud.compute.v1beta1.Instance");
+  }
 }
 
 /** A virtual machine in one zone. */
@@ -649,6 +703,54 @@ export interface StartInstanceRequest {
   /**
    * A UUID; a repeat with the same id returns the first request's
    * operation.
+   */
+  requestId?: string;
+}
+
+/**
+ * An instance's user data: the configuration cloud-init in the guest reads
+ * at its first boot, served to the guest by the instance metadata service.
+ * Anyone on the instance can read it, so it is no place for a secret.
+ */
+export interface InstanceUserData {
+  /**
+   * The user data's resource name,
+   * `projects/{project}/zones/{zone}/instances/{instance}/userData`.
+   */
+  name?: string;
+  /**
+   * The user data, at most 16384 bytes; empty for an instance without
+   * any.
+   */
+  userData?: string;
+}
+
+/** The request for GetInstanceUserData. */
+export interface GetInstanceUserDataRequest {
+  /**
+   * The user data to return,
+   * `projects/{project}/zones/{zone}/instances/{instance}/userData`.
+   */
+  name?: string;
+}
+
+/** The request for SetInstanceUserData. */
+export interface SetInstanceUserDataRequest {
+  /**
+   * The user data to replace,
+   * `projects/{project}/zones/{zone}/instances/{instance}/userData`.
+   */
+  name?: string;
+  /**
+   * The new user data, at most 16384 bytes once decoded; larger is refused
+   * with `INVALID_ARGUMENT`. Empty removes the instance's user data. Any
+   * format cloud-init accepts, such as `#cloud-config`, a `#!` script, MIME
+   * multipart or gzip; nothing but its size is checked.
+   */
+  userData?: string;
+  /**
+   * A UUID; a repeat with the same id returns the first request's
+   * operation instead of changing the user data again.
    */
   requestId?: string;
 }
