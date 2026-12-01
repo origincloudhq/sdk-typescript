@@ -50,5 +50,13 @@
     "dist",
     "src",
     "!dist/**/*.tsbuildinfo"
-  ]
+  ],
+  "peerDependencies": {
+    "@types/node": ">=20"
+  },
+  "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    }
+  }
 }
