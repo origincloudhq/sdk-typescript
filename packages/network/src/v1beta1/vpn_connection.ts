@@ -18,9 +18,9 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
  * Calls VpnConnectionService.
  *
  * VPN connections: a site-to-site VPN tunnel between a VPN gateway, a VPC's
- * end, and a customer gateway, the far end in your own network. A
- * connection carries traffic between the VPC and the prefixes it names
- * behind the far end.
+ * end, and a customer gateway, the far end in your own network, ended on a
+ * floating IP of the connection's own. A connection carries traffic
+ * between the VPC and the prefixes it names behind the far end.
  */
 export class VpnConnectionClient {
   /**
@@ -82,10 +82,12 @@ export class VpnConnectionClient {
 
   /**
    * Creates a VPN connection between a VPN gateway of the zone and a
-   * customer gateway of the same project, in the zone's region. Refused
-   * with `INVALID_ARGUMENT` when the customer gateway doesn't suit the
-   * type, and for remote prefixes that aren't allowed. The operation is
-   * done once the change is recorded. The platform generates the
+   * customer gateway of the same project, in the zone's region, ended on a
+   * floating IP of the same project and zone that has no association and
+   * that no NAT gateway or other VPN connection holds. Refused with
+   * `INVALID_ARGUMENT` when the customer gateway doesn't suit the type, for
+   * remote prefixes that aren't allowed, and for a floating IP held
+   * elsewhere. The operation is done once the change is recorded. The platform generates the
    * connection's preshared key, and for `WIREGUARD` the gateway side's key
    * pair; this response's `preSharedKey` is the only place the
    * preshared key is ever shown.
@@ -162,8 +164,9 @@ export class VpnConnectionClient {
   }
 
   /**
-   * Deletes a VPN connection. Routes to its VPN gateway stay. The operation
-   * is done once the change is recorded.
+   * Deletes a VPN connection. Its floating IP stays allocated, and routes to
+   * its VPN gateway stay. The operation is done once the change is
+   * recorded.
    *
    * It answers with an operation to wait on, which has no result.
    */
@@ -208,7 +211,7 @@ export interface VpnConnection {
    * `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix
    * is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's
    * IPv4 range, another prefix of the list, or a prefix of another
-   * connection of the same VPN gateway, and may not be the default route
+   * connection of any VPN gateway of the VPC, and may not be the default route
    * (an all-zero address with prefix length 0) or either half of it (the
    * lower or the upper half of the IPv4 space, prefix length 1), which the
    * VPC's internet routing holds.
@@ -237,8 +240,9 @@ export interface VpnConnection {
   wireguardPublicKey?: string;
   /**
    * Where your device reaches the gateway on a `WIREGUARD` connection: the
-   * VPN gateway's floating IP and this connection's own UDP port, written
-   * `<address>:<port>`. Empty on an `IPSEC` connection.
+   * connection's floating IP and UDP port 51820, written `<address>:<port>`.
+   * Empty on an `IPSEC` connection, whose IKE runs on the floating IP's
+   * ports 500 and 4500.
    */
   wireguardEndpoint?: string;
   /**
@@ -262,6 +266,14 @@ export interface VpnConnection {
    * console shows.
    */
   tags?: Record<string, string>;
+  /**
+   * The full name of the floating IP the tunnel ends on, the connection's
+   * public address, of the same project and in the VPN gateway's zone.
+   * While the connection holds it, the floating IP can be neither
+   * associated with a network interface, nor a NAT gateway's, nor
+   * released. It stays allocated when the connection is deleted.
+   */
+  floatingIp?: string;
 }
 
 /** The tunnel's technology. */
@@ -357,8 +369,8 @@ export interface CreateVpnConnectionRequest {
    */
   parent?: string;
   /**
-   * The connection to create: its VPN gateway, customer gateway, type and
-   * remote prefixes, and optionally its IPsec profile and tags.
+   * The connection to create: its VPN gateway, customer gateway, floating
+   * IP, type and remote prefixes, and optionally its IPsec profile and tags.
    */
   vpnConnection?: VpnConnection;
   /**
