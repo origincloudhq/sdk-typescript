@@ -17,9 +17,9 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
 /**
  * Calls VpnGatewayService.
  *
- * VPN gateways: a VPC's end of its site-to-site VPN tunnels. A gateway
- * holds a floating IP, the public address the tunnels to your own network
- * use. A VPC has at most one VPN gateway.
+ * VPN gateways: a VPC's end of its site-to-site VPN tunnels, in one zone.
+ * A gateway holds no address: each of its VPN connections ends on a
+ * floating IP of its own. A VPC may have several VPN gateways.
  */
 export class VpnGatewayClient {
   /**
@@ -80,10 +80,9 @@ export class VpnGatewayClient {
   }
 
   /**
-   * Creates a VPN gateway in a VPC that has none, holding a floating IP of
-   * the same project and zone that has no association and that no NAT
-   * gateway or other VPN gateway holds. The operation is done once the
-   * change is recorded.
+   * Creates a VPN gateway in a VPC, in the zone of `parent`. A VPC may have
+   * several, up to the `max_vpn_gateways` quota. The operation is done once
+   * the change is recorded.
    *
    * It answers with an operation to wait on, whose result is the VpnGateway.
    */
@@ -130,9 +129,9 @@ export class VpnGatewayClient {
   }
 
   /**
-   * Deletes a VPN gateway. Its floating IP stays allocated. Refused with
-   * `FAILED_PRECONDITION` while a VPN connection or a route names the
-   * gateway. The operation is done once the change is recorded.
+   * Deletes a VPN gateway. Refused with `FAILED_PRECONDITION` while a VPN
+   * connection or a route names the gateway. The operation is done once the
+   * change is recorded.
    *
    * It answers with an operation to wait on, which has no result.
    */
@@ -160,16 +159,9 @@ export interface VpnGateway {
   name?: string;
   /**
    * The full name of the VPC the gateway serves, of the same project, in
-   * the zone's region. A VPC has at most one VPN gateway.
+   * the zone's region. A VPC may have several VPN gateways.
    */
   vpc?: string;
-  /**
-   * The full name of the floating IP the tunnels use as the gateway's
-   * public address, of the same project and zone. While the gateway holds
-   * it, the floating IP can be neither associated with a network interface
-   * nor deleted. It stays allocated when the gateway is deleted.
-   */
-  floatingIp?: string;
   /** Where the gateway is in serving its tunnels. */
   state?: VpnGateway_State;
   /** When the VPN gateway was created. */
@@ -197,7 +189,10 @@ export const VpnGateway_State = {
    * Its tunnels can't carry traffic yet.
    */
   PLACING: "PLACING",
-  /** A host serves the gateway and announces its floating IP. */
+  /**
+   * A host serves the gateway and announces its connections' floating
+   * IPs.
+   */
   ACTIVE: "ACTIVE",
   /**
    * No host of the zone can serve the gateway now. It is served as soon as
@@ -240,10 +235,7 @@ export interface ListVpnGatewaysResponse {
 export interface CreateVpnGatewayRequest {
   /** The zone to create the VPN gateway in, `projects/{project}/zones/{zone}`. */
   parent?: string;
-  /**
-   * The gateway to create: its VPC and floating IP, and optionally its
-   * tags.
-   */
+  /** The gateway to create: its VPC, and optionally its tags. */
   vpnGateway?: VpnGateway;
   /**
    * A UUID; a repeat with the same id returns the first request's
