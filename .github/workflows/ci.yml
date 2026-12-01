@@ -59,6 +59,9 @@ jobs:
             ')
           done
 
+      - name: Consumers
+        run: scripts/consumer.test.sh
+
       - name: Scripts
         run: |
           shellcheck scripts/*.sh

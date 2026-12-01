@@ -1,3 +1,4 @@
+/// <reference types="node" preserve="true" />
 /**
  * The Origin Cloud SDK's core for Node: what every service package shares
  * (credentials, endpoints, retries, errors, long-running operations and
