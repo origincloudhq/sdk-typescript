@@ -83,8 +83,9 @@ export class CustomerGatewayClient {
   /**
    * Creates a customer gateway with a public IPv4 address, a WireGuard
    * public key, or both. Refused with `INVALID_ARGUMENT` for an address in
-   * a private, shared, reserved or platform range, and for a key that isn't
-   * a WireGuard public key. The operation is done once the change is
+   * a private, shared, reserved or platform range, for a key that isn't
+   * a WireGuard public key, and for a WireGuard port outside 1 to 65535 or
+   * without a key and an address. The operation is done once the change is
    * recorded.
    *
    * It answers with an operation to wait on, whose result is the CustomerGateway.
@@ -158,7 +159,7 @@ export class CustomerGatewayClient {
 
 /**
  * The far end of a site-to-site VPN tunnel. A different device, or the same
- * device with a new address or key, is a new customer gateway.
+ * device with a new address, key or port, is a new customer gateway.
  */
 export interface CustomerGateway {
   /** The customer gateway's resource name. */
@@ -193,6 +194,16 @@ export interface CustomerGateway {
    * console shows.
    */
   tags?: Record<string, string>;
+  /**
+   * The UDP port the device's WireGuard listens on, 1 to 65535: its
+   * `ListenPort`. Only with `wireguardPublicKey` and `ipAddress`; none
+   * of them can be added later. With it, the VPN gateway starts the tunnel
+   * too, also after it moves to another host. Without it, only the device
+   * starts it: after a move, the tunnel is down until the device's
+   * next handshake, about 15 seconds after it sends traffic that gets no
+   * answer, otherwise up to about 2 minutes. 0 or unset: not set.
+   */
+  wireguardPort?: number;
 }
 
 /** The request for GetCustomerGateway. */
@@ -234,7 +245,7 @@ export interface CreateCustomerGatewayRequest {
   parent?: string;
   /**
    * The customer gateway to create: its address, its WireGuard public key
-   * or both, and optionally its display name and tags.
+   * or both, and optionally its WireGuard port, display name and tags.
    */
   customerGateway?: CustomerGateway;
   /**
