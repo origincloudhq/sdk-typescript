@@ -96,6 +96,14 @@ export interface Permission {
   resourceType?: string;
   /** The action it allows, such as `create`. */
   action?: string;
+  /** A few words for what it allows, such as `Protect snapshots`. */
+  title?: string;
+  /**
+   * One sentence on what holding it lets you do, and any consequence its
+   * name doesn't show, such as that reading an instance's user data can
+   * reveal the secrets passed in it.
+   */
+  description?: string;
 }
 
 /** The request for GetPermission. */
