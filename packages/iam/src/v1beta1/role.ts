@@ -10,6 +10,13 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  * role binding grants one to a principal in an organization or in one of
  * its projects. The same for every caller: any authenticated caller can
  * read it, and no permission is needed.
+ *
+ * A role's name says who manages it. A predefined role is named
+ * `roles/{role}`, with no organization or project in its name: Origin Cloud
+ * manages it, it changes with the platform, and no one can edit it. A role
+ * whose name starts with an organization or a project,
+ * `organizations/{organization}/roles/{role}` or
+ * `projects/{project}/roles/{role}`, is a custom role, the customer's own.
  */
 export class RoleClient {
   /**
@@ -39,7 +46,10 @@ export class RoleClient {
     );
   }
 
-  /** Lists every predefined role, in catalog order. */
+  /**
+   * Lists every predefined role, in catalog order. Each is named
+   * `roles/{role}`: Origin Cloud manages it, and no one can edit it.
+   */
   async listRoles(request: ListRolesRequest, options?: CallOptions): Promise<ListRolesResponse> {
     return this.service.call<ListRolesResponse>(
       {
@@ -57,12 +67,17 @@ export class RoleClient {
 export interface Role {
   /**
    * The role's resource name, such as `roles/owner`, `roles/viewer` or
-   * `roles/billing.administrator`. A role binding names its role by it.
+   * `roles/billing.administrator`. A role binding names its role by it. A
+   * name `roles/{role}`, with no organization or project in it, is a
+   * predefined role that Origin Cloud manages and no one can edit.
    */
   name?: string;
   /** The name the console shows, such as `Owner`. */
   displayName?: string;
-  /** What holding the role allows, in a sentence. */
+  /**
+   * What holding the role allows, what it notably doesn't, and, for a role
+   * meant for one kind of program or service agent, who it is for.
+   */
   description?: string;
   /**
    * The full names of the permissions the role grants,
