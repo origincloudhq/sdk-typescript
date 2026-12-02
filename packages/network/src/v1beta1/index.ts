@@ -7,6 +7,7 @@ export * from "./customer_gateway.js";
 export * from "./floating_ip.js";
 export * from "./floating_ip_association.js";
 export * from "./internet_gateway.js";
+export * from "./load_balancer.js";
 export * from "./nat_gateway.js";
 export * from "./network_interface.js";
 export * from "./resolver_policy.js";
