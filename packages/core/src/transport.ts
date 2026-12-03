@@ -302,17 +302,57 @@ function queryScalar(path: string, value: unknown): string {
  * of its service.
  */
 export function pathValue(field: string, value: string | undefined, pattern: string): string {
-  const got = (value ?? "").split("/");
+  if (!matches(value ?? "", pattern)) {
+    throw new Error(`origincloud: ${field} must have the form ${pattern}, got ${JSON.stringify(value ?? "")}`);
+  }
+  return (value ?? "").split("/").map(encodeURIComponent).join("/");
+}
+
+/** Whether `value` has the form `pattern` gives it, as {@link pathValue} takes it. */
+function matches(value: string, pattern: string): boolean {
+  const got = value.split("/");
   const want = pattern.split("/");
-  const valid =
+  return (
     got.length === want.length &&
     // A dot segment would move the request to another path, which the
     // server would act on instead.
-    want.every((segment, i) => (segment === "*" ? got[i] !== "" && got[i] !== "." && got[i] !== ".." : got[i] === segment));
-  if (!valid) {
-    throw new Error(`origincloud: ${field} must have the form ${pattern}, got ${JSON.stringify(value ?? "")}`);
-  }
-  return got.map(encodeURIComponent).join("/");
+    want.every((segment, i) => (segment === "*" ? got[i] !== "" && got[i] !== "." && got[i] !== ".." : got[i] === segment))
+  );
+}
+
+/**
+ * Which of a method's HTTP bindings a request is sent with: the index of
+ * the first of `bindings`, the path patterns of each by field, whose fields
+ * all have their pattern's form in `values`, the request's path fields by
+ * their JSON path. A binding without path fields matches only when all of
+ * `values` are empty.
+ *
+ * Throws an invalid-argument {@link OriginCloudError}, naming each field
+ * and the patterns it takes, when none matches.
+ */
+export function selectBinding(
+  values: Readonly<Record<string, string>>,
+  bindings: readonly Readonly<Record<string, string>>[],
+): number {
+  const index = bindings.findIndex((binding) => {
+    const patterns = Object.entries(binding);
+    if (patterns.length === 0) return Object.values(values).every((v) => v === "");
+    return patterns.every(([field, pattern]) => matches(values[field] ?? "", pattern));
+  });
+  if (index >= 0) return index;
+
+  const optional = bindings.some((binding) => Object.keys(binding).length === 0);
+  const fieldViolations = Object.entries(values).map(([field, value]) => {
+    const patterns = [...new Set(bindings.flatMap((binding) => binding[field] ?? []))];
+    const form = `${optional ? "be empty or " : ""}have the form ${patterns.join(" or ")}`;
+    return { field, description: `must ${form}, got ${JSON.stringify(value)}` };
+  });
+  throw new OriginCloudError({
+    status: "INVALID_ARGUMENT",
+    reason: "BAD_REQUEST",
+    message: fieldViolations.map((v) => `${v.field} ${v.description}`).join("; "),
+    fieldViolations,
+  });
 }
 
 /** A new random request id, a UUID, for a mutation whose caller left its request id empty. */

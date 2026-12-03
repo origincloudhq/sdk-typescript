@@ -19,11 +19,12 @@ export interface OriginCloudErrorFields {
 }
 
 /**
- * A call the API refused, or an operation that failed. Branch on
+ * A call the API refused, an operation that failed, or a request that fits
+ * none of its method's paths and so wasn't sent. Branch on
  * {@link OriginCloudError.reason}.
  */
 export class OriginCloudError extends Error {
-  /** The response's status code; 0 for an operation's error. */
+  /** The response's status code; 0 for an operation's error and a request that wasn't sent. */
   readonly httpStatus: number;
   /** The closest canonical code, such as `NOT_FOUND`, for generic tooling. */
   readonly status: string;

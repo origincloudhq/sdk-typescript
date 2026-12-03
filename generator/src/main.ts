@@ -2,7 +2,9 @@
 // TypeScript module per proto file, with an interface per message in its
 // proto3 JSON form, an object and a union type per enum, and a client
 // class per service whose methods send their google.api.http binding
-// through @origincloud/core.
+// through @origincloud/core. A method with additional_bindings sends the
+// first of its bindings, the primary one first, that its request matches
+// (core's selectBinding).
 //
 // A method answering with a long-running operation returns an Operation of
 // the result its operation_info names. A method answering with a
@@ -614,8 +616,10 @@ class FileGenerator {
     if (m.clientStreaming || m.serverStreaming) fail("streaming isn't supported");
     const rule = m.options?.["[google.api.http]"];
     if (!rule) fail("no google.api.http binding");
-    const [verb, template] = binding(rule);
-    if (!template || (rule.additionalBindings ?? []).length > 0) fail("one binding with a path is supported");
+    const additional = rule.additionalBindings ?? [];
+    if (additional.some((r) => (r.additionalBindings ?? []).length > 0)) fail("nested additional_bindings aren't allowed");
+    const rules = [rule, ...additional];
+    if (rules.some((r) => !binding(r)[1])) fail("a binding without a path isn't supported");
 
     const input = this.typeInfo(m.inputType);
     const inputMessage = input.message!;
@@ -657,62 +661,35 @@ class FileGenerator {
     this.emit(`  async ${name}(request: ${inputType}, options?: ${callOptions}): Promise<${returns}> {`);
 
     const requestId = fieldNamed(inputMessage, "request_id");
-    // Or the API declares it safe to repeat, as a read that isn't a GET
-    // (WaitOperation) does.
-    const level = m.options?.idempotencyLevel;
-    const idempotent = verb === "GET" || requestId !== undefined || (level !== undefined && level !== "IDEMPOTENCY_UNKNOWN");
     if (requestId) {
       if (requestId.type !== "TYPE_STRING") fail("request_id isn't a string");
       const key = jsonName(requestId);
       this.emit(`    if (!request.${key}) request = { ...request, ${key}: ${this.core("newRequestId", false)}() };`);
     }
 
-    let pathExpression = "";
-    const bound: string[] = [];
-    let variable = 0;
-    for (const segment of this.parseTemplate(input, template)) {
-      if (segment.literal !== undefined) {
-        pathExpression += segment.literal.replace(/[`\\]|\$\{/g, (c) => "\\" + c);
-        continue;
-      }
-      const jsonPath = segment.fields.map(jsonName).join(".");
-      const access = "request." + segment.fields.map(jsonName).join("?.");
-      bound.push(jsonPath);
-      const owner =
-        segment.fields.length === 1
-          ? inputMessage
-          : this.typeInfo(segment.fields[segment.fields.length - 2]!.typeName!).message!;
-      const services = this.ctx.resources.pathServices(owner, segment.fields[segment.fields.length - 1]!);
-      const n = `n${variable}`;
-      const v = `p${variable++}`;
-      this.emit(
-        `    const ${n} = this.service.relativeName(${JSON.stringify(jsonPath)}, ${access}, ${JSON.stringify(services).replace(/,/g, ", ")});`,
-        `    const ${v} = ${this.core("pathValue", false)}(${JSON.stringify(jsonPath)}, ${n}, ${JSON.stringify(segment.pattern)});`,
-        // A full name is set to its relative name, on a copy, so that the
-        // body carries what the path does.
-        `    if (${n} !== (${access} ?? "")) request = ${withField("request", segment.fields.map(jsonName), n)};`,
-      );
-      pathExpression += "${" + v + "}";
-    }
+    // Or the API declares it safe to repeat, as a read that isn't a GET
+    // (WaitOperation) does.
+    const level = m.options?.idempotencyLevel;
+    const repeatable = requestId !== undefined || (level !== undefined && level !== "IDEMPOTENCY_UNKNOWN");
+    const send: Send = { input, repeatable, authenticated };
+    const parsed = rules.map((r) => ({ rule: r, segments: this.parseTemplate(input, binding(r)[1]) }));
 
-    const request = [`method: "${verb}"`, `path: \`${pathExpression}\``];
-    const body = rule.body ?? "";
-    if (body === "*") {
-      request.push("body: request");
+    let request: string[];
+    if (parsed.length === 1) {
+      const { segments } = parsed[0]!;
+      let variable = 0;
+      const path = pathTemplate(segments, (segment) => {
+        const n = `n${variable}`;
+        const p = `p${variable++}`;
+        this.pathField(input, segment, n, p);
+        return p;
+      });
+      request = this.requestLines(send, rule, segments, path);
     } else {
-      const skip = [...bound];
-      if (body) {
-        const field = fieldNamed(inputMessage, body);
-        if (!field) fail(`the body field ${body} isn't a field of ${input.tsName}`);
-        skip.push(jsonName(field));
-        request.push(`body: request.${jsonName(field)}`);
-      }
-      request.push(`query: ${this.core("query", false)}(request, ${JSON.stringify(skip).replace(/,/g, ", ")})`);
+      request = this.selectRequest(send, parsed);
     }
-    if (idempotent) request.push("idempotent: true");
-    if (!authenticated) request.push("unauthenticated: true");
 
-    const call = ["      {", ...request.map((r) => `        ${r},`), "      },", "      options,", "    );"];
+    const call = [...request, "      options,", "    );"];
     if (operation) {
       const raw = this.core("LongrunningOperation");
       this.emit(`    const op = await this.service.call<${raw}>(`, ...call);
@@ -728,6 +705,103 @@ class FileGenerator {
 
     const items = listItems(this.ctx.types, m, inputMessage);
     if (items) this.all(name, pagers.get(m.name)!, inputType, items, callOptions);
+  }
+
+  /**
+   * Emits `n`, the relative name of the path variable `segment`, which the
+   * request is set to carry too, and, given `p`, the path segments it is
+   * sent as.
+   */
+  private pathField(input: TypeInfo, segment: Segment, n: string, p?: string): void {
+    const jsonPath = segment.fields.map(jsonName).join(".");
+    const access = "request." + segment.fields.map(jsonName).join("?.");
+    const owner =
+      segment.fields.length === 1
+        ? input.message!
+        : this.typeInfo(segment.fields[segment.fields.length - 2]!.typeName!).message!;
+    const services = this.ctx.resources.pathServices(owner, segment.fields[segment.fields.length - 1]!);
+    this.emit(`    const ${n} = this.service.relativeName(${JSON.stringify(jsonPath)}, ${access}, ${list(services)});`);
+    if (p) this.emit(`    const ${p} = ${this.pathValueCall(segment, n)};`);
+    // A full name is set to its relative name, on a copy, so that the body
+    // carries what the path does.
+    this.emit(`    if (${n} !== (${access} ?? "")) request = ${withField("request", segment.fields.map(jsonName), n)};`);
+  }
+
+  private pathValueCall(segment: Segment, n: string): string {
+    const jsonPath = segment.fields.map(jsonName).join(".");
+    return `${this.core("pathValue", false)}(${JSON.stringify(jsonPath)}, ${n}, ${JSON.stringify(segment.pattern)})`;
+  }
+
+  /** The lines of the Request one binding sends, from its opening brace to its closing one. */
+  private requestLines(send: Send, rule: HttpRule, segments: Segment[], path: string): string[] {
+    const [verb] = binding(rule);
+    const request = [`method: "${verb}"`, `path: \`${path}\``];
+    const body = rule.body ?? "";
+    if (body === "*") {
+      request.push("body: request");
+    } else {
+      const skip = segments.filter((s) => s.literal === undefined).map((s) => s.fields.map(jsonName).join("."));
+      if (body) {
+        const field = fieldNamed(send.input.message!, body);
+        if (!field) fail(`the body field ${body} isn't a field of ${send.input.tsName}`);
+        skip.push(jsonName(field));
+        request.push(`body: request.${jsonName(field)}`);
+      }
+      request.push(`query: ${this.core("query", false)}(request, ${list(skip)})`);
+    }
+    if (verb === "GET" || send.repeatable) request.push("idempotent: true");
+    if (!send.authenticated) request.push("unauthenticated: true");
+    return ["      {", ...request.map((r) => `        ${r},`), "      },"];
+  }
+
+  /**
+   * The Request of a method with several bindings: emits the choice of the
+   * one the request matches, and answers with the call's argument.
+   */
+  private selectRequest(send: Send, bindings: { rule: HttpRule; segments: Segment[] }[]): string[] {
+    // Each field any binding puts in its path, by its JSON path.
+    const variables = new Map<string, string>();
+    const patterns: string[] = [];
+    for (const { segments } of bindings) {
+      const own: string[] = [];
+      for (const segment of segments) {
+        if (segment.literal !== undefined) continue;
+        const jsonPath = segment.fields.map(jsonName).join(".");
+        let n = variables.get(jsonPath);
+        if (!n) {
+          n = `n${variables.size}`;
+          variables.set(jsonPath, n);
+          this.pathField(send.input, segment, n);
+        }
+        own.push(`${JSON.stringify(jsonPath)}: ${JSON.stringify(segment.pattern)}`);
+      }
+      patterns.push(own.length > 0 ? `{ ${own.join(", ")} }` : "{}");
+    }
+    const values = [...variables].map(([jsonPath, n]) => `${JSON.stringify(jsonPath)}: ${n}`);
+    this.emit(
+      `    let binding: ${this.core("Request")};`,
+      `    switch (`,
+      `      ${this.core("selectBinding", false)}({ ${values.join(", ")} }, [`,
+      ...patterns.map((p) => `        ${p},`),
+      "      ])",
+      "    ) {",
+    );
+    bindings.forEach(({ rule, segments }, i) => {
+      const path = pathTemplate(segments, (segment) =>
+        this.pathValueCall(segment, variables.get(segment.fields.map(jsonName).join("."))!),
+      );
+      const lines = this.requestLines(send, rule, segments, path);
+      // selectBinding answers with one of the indices, or throws.
+      this.emit(
+        i < bindings.length - 1 ? `      case ${i}:` : "      default:",
+        "        binding = {",
+        ...lines.slice(1, -1).map((l) => "  " + l),
+        "        };",
+        ...(i < bindings.length - 1 ? ["        break;"] : []),
+      );
+    });
+    this.emit("    }");
+    return ["      binding,"];
   }
 
   /** The all... method `name` iterating over every page of the list method `listName`. */
@@ -805,6 +879,26 @@ class FileGenerator {
     }
     return fields;
   }
+}
+
+/** What every binding of a method is sent with. */
+interface Send {
+  input: TypeInfo;
+  /** Whether the method may be sent twice whatever its verb. */
+  repeatable: boolean;
+  authenticated: boolean;
+}
+
+/** `values` as an array literal. */
+function list(values: string[]): string {
+  return JSON.stringify(values).replace(/,/g, ", ");
+}
+
+/** A path as the body of a template literal, each variable as `value` writes it. */
+function pathTemplate(segments: Segment[], value: (segment: Segment) => string): string {
+  return segments
+    .map((s) => (s.literal !== undefined ? s.literal.replace(/[`\\]|\$\{/g, (c) => "\\" + c) : "${" + value(s) + "}"))
+    .join("");
 }
 
 interface Segment {
