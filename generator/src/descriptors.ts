@@ -13,7 +13,7 @@ export interface FileDescriptor {
   messageType?: MessageDescriptor[];
   enumType?: EnumDescriptor[];
   service?: ServiceDescriptor[];
-  options?: { "[google.api.resource_definition]"?: { type?: string }[] };
+  options?: { "[google.api.resource_definition]"?: { type?: string; pattern?: string[] }[] };
   sourceCodeInfo?: { location?: Location[] };
 }
 

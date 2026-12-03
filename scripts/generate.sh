@@ -38,7 +38,8 @@ git -C "${tmp}/api" fetch --quiet --depth 1 "${API_REPOSITORY}" "${revision}"
 git -C "${tmp}/api" checkout --quiet FETCH_HEAD
 (
   cd "${ROOT}"
-  npx --no-install tsc -p generator
+  # With core, which a generator test calls generated clients through.
+  npx --no-install tsc -b generator
   npx --no-install buf build "${tmp}/api" --as-file-descriptor-set -o "${tmp}/descriptors.json"
   node generator/dist/main.js "${tmp}/descriptors.json" "${tmp}/gen"
   node generator/dist/scaffold.js "${tmp}/descriptors.json" "${ROOT}" "${tmp}/scaffold"

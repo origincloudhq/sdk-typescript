@@ -32,4 +32,5 @@ export {
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "./transport.js";
