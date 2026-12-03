@@ -508,7 +508,7 @@ export interface InstanceHealth {
    * Every check, always all of them: one with nothing to report is
    * `NOT_APPLICABLE` or `INSUFFICIENT_DATA`, never left out.
    */
-  checks?: HealthCheck[];
+  checks?: InstanceHealth_Check[];
 }
 
 /** The summary of the checks. */
@@ -528,20 +528,23 @@ export const InstanceHealth_Availability = {
 /** The summary of the checks. */
 export type InstanceHealth_Availability = (typeof InstanceHealth_Availability)[keyof typeof InstanceHealth_Availability];
 
-/** One health check of an instance. */
-export interface HealthCheck {
+/**
+ * One of the platform's own checks of the instance. A check you define
+ * on an instance is a `HealthCheck` resource.
+ */
+export interface InstanceHealth_Check {
   /** What the check observes. */
-  kind?: HealthCheck_Kind;
+  kind?: InstanceHealth_Check_Kind;
   /** Whose the subject is, derived from `kind`. */
-  category?: HealthCheck_Category;
+  category?: InstanceHealth_Check_Category;
   /** Its outcome. */
-  outcome?: HealthCheck_Outcome;
+  outcome?: InstanceHealth_Check_Outcome;
   /** When the check came to `outcome`; empty while nothing has observed it. */
   changeTime?: string;
 }
 
 /** What a check observes. */
-export const HealthCheck_Kind = {
+export const InstanceHealth_Check_Kind = {
   /** Not set. */
   KIND_UNSPECIFIED: "KIND_UNSPECIFIED",
   /** The machine the instance runs on answers. */
@@ -557,10 +560,10 @@ export const HealthCheck_Kind = {
 } as const;
 
 /** What a check observes. */
-export type HealthCheck_Kind = (typeof HealthCheck_Kind)[keyof typeof HealthCheck_Kind];
+export type InstanceHealth_Check_Kind = (typeof InstanceHealth_Check_Kind)[keyof typeof InstanceHealth_Check_Kind];
 
 /** Whose a check's subject is. */
-export const HealthCheck_Category = {
+export const InstanceHealth_Check_Category = {
   /** Not set. */
   CATEGORY_UNSPECIFIED: "CATEGORY_UNSPECIFIED",
   /** The platform underneath the instance. */
@@ -570,10 +573,10 @@ export const HealthCheck_Category = {
 } as const;
 
 /** Whose a check's subject is. */
-export type HealthCheck_Category = (typeof HealthCheck_Category)[keyof typeof HealthCheck_Category];
+export type InstanceHealth_Check_Category = (typeof InstanceHealth_Check_Category)[keyof typeof InstanceHealth_Check_Category];
 
 /** A check's outcome. */
-export const HealthCheck_Outcome = {
+export const InstanceHealth_Check_Outcome = {
   /** Not set. */
   OUTCOME_UNSPECIFIED: "OUTCOME_UNSPECIFIED",
   /** Passed. */
@@ -587,7 +590,7 @@ export const HealthCheck_Outcome = {
 } as const;
 
 /** A check's outcome. */
-export type HealthCheck_Outcome = (typeof HealthCheck_Outcome)[keyof typeof HealthCheck_Outcome];
+export type InstanceHealth_Check_Outcome = (typeof InstanceHealth_Check_Outcome)[keyof typeof InstanceHealth_Check_Outcome];
 
 /** The request for GetInstance. */
 export interface GetInstanceRequest {
