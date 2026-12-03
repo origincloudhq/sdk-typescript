@@ -136,8 +136,8 @@ export class TargetGroupClient {
 
   /**
    * Deletes a target group and deregisters its targets. Refused with
-   * `FAILED_PRECONDITION` while a load balancer's listener forwards to it.
-   * The operation is done once the change is recorded.
+   * `FAILED_PRECONDITION` while a network load balancer's listener forwards to
+   * it. The operation is done once the change is recorded.
    *
    * It answers with an operation to wait on, which has no result.
    */
@@ -301,8 +301,8 @@ export class TargetClient {
 }
 
 /**
- * The network interfaces a load balancer's listener forwards connections
- * to, and how their health is checked.
+ * The network interfaces a network load balancer's listener forwards
+ * connections to, and how their health is checked.
  */
 export interface TargetGroup {
   /** The target group's resource name. */
@@ -474,7 +474,7 @@ export const TargetHealth_State = {
   /** Not set. */
   STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
   /**
-   * No load balancer's listener forwards to the target group, so the
+   * No network load balancer's listener forwards to the target group, so the
    * target isn't checked.
    */
   UNUSED: "UNUSED",
