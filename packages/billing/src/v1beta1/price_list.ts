@@ -66,7 +66,7 @@ export interface PriceList {
    * `observability_ingested_sample`, `dns_hosted_zone`, `dns_query`,
    * `secretmanager_secret_version`, `secretmanager_access`, `kms_key_version`,
    * `kms_request`, `network_vpn_data_processed`, `network_vpn_connection`,
-   * `networkLoadBalancer`.
+   * `networkLoadBalancer`, `healthCheck`.
    */
   families?: PriceFamily[];
 }
@@ -91,7 +91,8 @@ export interface Price {
   product_key?: string;
   /**
    * The parts of the product key, split out: `instanceType` for an instance,
-   * `storageClass` for a volume. Empty for a product that has none.
+   * `storageClass` for a volume, `interval_class` for a health check. Empty
+   * for a product that has none.
    */
   dimensions?: Record<string, string>;
   /**
