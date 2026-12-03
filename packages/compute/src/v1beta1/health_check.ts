@@ -143,6 +143,8 @@ export class HealthCheckClient {
  * A probe of a service on one of an instance's IPv4 addresses. Probes run
  * every `interval`; a check is healthy after `healthyThreshold` probes in a
  * row succeed and unhealthy after `unhealthyThreshold` probes in a row fail.
+ * Its `state` says whether the service answers; it never changes the
+ * instance's `health.availability`.
  */
 export interface HealthCheck {
   /** The health check's resource name. */
@@ -199,6 +201,10 @@ export interface HealthCheck {
    * or a platform service agent's or service's name when the platform did.
    */
   creator?: string;
+  /** Whether the service answers. */
+  state?: HealthCheck_State;
+  /** When the check came to `state`; empty while it is `NO_DATA`. */
+  stateChangeTime?: string;
 }
 
 /** How the service is probed. */
@@ -216,6 +222,31 @@ export const HealthCheck_Protocol = {
 
 /** How the service is probed. */
 export type HealthCheck_Protocol = (typeof HealthCheck_Protocol)[keyof typeof HealthCheck_Protocol];
+
+/**
+ * Whether the service answers, as the machine the instance runs on last
+ * reported it.
+ */
+export const HealthCheck_State = {
+  /** Not set. */
+  STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
+  /** The service passes its probes. */
+  HEALTHY: "HEALTHY",
+  /** The service fails its probes. */
+  UNHEALTHY: "UNHEALTHY",
+  /**
+   * No current result: the check hasn't decided since it was created,
+   * changed or the instance started, the instance isn't running, or no
+   * result has arrived recently enough to stand.
+   */
+  NO_DATA: "NO_DATA",
+} as const;
+
+/**
+ * Whether the service answers, as the machine the instance runs on last
+ * reported it.
+ */
+export type HealthCheck_State = (typeof HealthCheck_State)[keyof typeof HealthCheck_State];
 
 /** The request for GetHealthCheck. */
 export interface GetHealthCheckRequest {
