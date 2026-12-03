@@ -13,6 +13,7 @@ import {
   query,
 } from "@origincloud/core";
 import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
+import type { HealthCheck_State } from "./health_check.js";
 import type { LaunchTemplateData, LocalDisk, ShutdownBehavior } from "./launch_template.js";
 
 /**
@@ -509,6 +510,12 @@ export interface InstanceHealth {
    * `NOT_APPLICABLE` or `INSUFFICIENT_DATA`, never left out.
    */
   checks?: InstanceHealth_Check[];
+  /**
+   * The `HealthCheck` resources defined on the instance, oldest first, each
+   * with its state: whether the services they probe answer. They sit beside
+   * the platform's `checks` and never change `availability`.
+   */
+  healthChecks?: InstanceHealth_HealthCheckState[];
 }
 
 /** The summary of the checks. */
@@ -527,6 +534,16 @@ export const InstanceHealth_Availability = {
 
 /** The summary of the checks. */
 export type InstanceHealth_Availability = (typeof InstanceHealth_Availability)[keyof typeof InstanceHealth_Availability];
+
+/** A health check defined on the instance, and its state. */
+export interface InstanceHealth_HealthCheckState {
+  /** The health check, by its full name. */
+  healthCheck?: string;
+  /** Whether the service it probes answers. */
+  state?: HealthCheck_State;
+  /** When it came to `state`; empty while it is `NO_DATA`. */
+  stateChangeTime?: string;
+}
 
 /**
  * One of the platform's own checks of the instance. A check you define
