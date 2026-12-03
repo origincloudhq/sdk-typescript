@@ -278,8 +278,12 @@ export interface RoleBinding {
    */
   member?: string;
   /**
-   * The full name of the role granted,
-   * `//iam.origincloudapis.eu/roles/{role}`.
+   * The full name of the role granted: a built-in role,
+   * `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the
+   * organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`,
+   * or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`.
+   * An organization's role binds anywhere in it, a project's only in that
+   * project.
    */
   role?: string;
   /**
