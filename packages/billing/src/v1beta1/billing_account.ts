@@ -138,6 +138,7 @@ export class BillingAccountClient {
    * `admin.billing_account.delete` on the organization.
    */
   async deleteBillingAccount(request: DeleteBillingAccountRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["billing"]);
     const p0 = pathValue("name", n0, "organizations/*/billingAccounts/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -146,6 +147,7 @@ export class BillingAccountClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -536,6 +538,11 @@ export interface UpdateBillingAccountRequest {
 export interface DeleteBillingAccountRequest {
   /** The billing account to delete. */
   name?: string;
+  /**
+   * A UUID; a repeat with the same id succeeds as the first request did and
+   * deletes nothing again.
+   */
+  requestId?: string;
 }
 
 /** The request for StartPaymentMethodSetup. */

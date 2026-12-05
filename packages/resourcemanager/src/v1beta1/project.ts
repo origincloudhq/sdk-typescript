@@ -122,6 +122,7 @@ export class ProjectClient {
    * organization stay.
    */
   async deleteProject(request: DeleteProjectRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["resourcemanager"]);
     const p0 = pathValue("name", n0, "projects/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -130,6 +131,7 @@ export class ProjectClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -263,6 +265,11 @@ export interface UpdateProjectRequest {
 export interface DeleteProjectRequest {
   /** The project to delete. */
   name?: string;
+  /**
+   * A UUID; a repeat with the same id succeeds as the first request did and
+   * deletes nothing again.
+   */
+  requestId?: string;
 }
 
 /** The request for GetProjectQuota. */
