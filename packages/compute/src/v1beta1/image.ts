@@ -118,6 +118,7 @@ export class ImageClient {
 
   /** Deletes an image. Instances launched from it are unaffected. */
   async deleteImage(request: DeleteImageRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["compute"]);
     const p0 = pathValue("name", n0, "projects/*/zones/*/images/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -126,6 +127,7 @@ export class ImageClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -293,4 +295,6 @@ export interface UpdateImageRequest {
 export interface DeleteImageRequest {
   /** The image to delete. */
   name?: string;
+  /** A UUID; a repeat with the same id deletes nothing again. */
+  requestId?: string;
 }

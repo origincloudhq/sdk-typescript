@@ -120,6 +120,7 @@ export class KeyPairClient {
 
   /** Deletes a key pair. Instances launched with it keep the key installed. */
   async deleteKeyPair(request: DeleteKeyPairRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["compute"]);
     const p0 = pathValue("name", n0, "projects/*/keyPairs/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -128,6 +129,7 @@ export class KeyPairClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -224,4 +226,6 @@ export interface UpdateKeyPairRequest {
 export interface DeleteKeyPairRequest {
   /** The key pair to delete. */
   name?: string;
+  /** A UUID; a repeat with the same id deletes nothing again. */
+  requestId?: string;
 }
