@@ -139,6 +139,7 @@ export class GrantClient {
    * `kms.grant.delete` on the project.
    */
   async deleteGrant(request: DeleteGrantRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
     const p0 = pathValue("name", n0, "projects/*/regions/*/keys/*/grants/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -147,6 +148,7 @@ export class GrantClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -250,4 +252,9 @@ export interface RenewGrantRequest {
 export interface DeleteGrantRequest {
   /** The grant to end. */
   name?: string;
+  /**
+   * A UUID; a repeat with the same id within a day is answered as the
+   * first request was, instead of retiring the grant again.
+   */
+  requestId?: string;
 }

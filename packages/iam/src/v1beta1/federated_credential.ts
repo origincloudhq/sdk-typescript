@@ -124,6 +124,7 @@ export class FederatedCredentialClient {
    * succeeds. Needs `iam.service_account.revoke` on the organization.
    */
   async deleteFederatedCredential(request: DeleteFederatedCredentialRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
     const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/federatedCredentials/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -132,6 +133,7 @@ export class FederatedCredentialClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -251,4 +253,9 @@ export interface CreateFederatedCredentialRequest {
 export interface DeleteFederatedCredentialRequest {
   /** The federated credential to delete. */
   name?: string;
+  /**
+   * A UUID. A repeat of the request with the same `requestId` within a
+   * day succeeds as the first did, without deleting again.
+   */
+  requestId?: string;
 }

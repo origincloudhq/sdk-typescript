@@ -119,6 +119,7 @@ export class ServiceAccountClient {
    * organization.
    */
   async deleteServiceAccount(request: DeleteServiceAccountRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
     const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -127,6 +128,7 @@ export class ServiceAccountClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -263,4 +265,9 @@ export interface CreateServiceAccountRequest {
 export interface DeleteServiceAccountRequest {
   /** The service account to delete. */
   name?: string;
+  /**
+   * A UUID. A repeat of the request with the same `requestId` within a
+   * day succeeds as the first did, without deleting again.
+   */
+  requestId?: string;
 }
