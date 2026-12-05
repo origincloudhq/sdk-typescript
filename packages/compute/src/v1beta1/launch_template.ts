@@ -135,6 +135,7 @@ export class LaunchTemplateClient {
    * from it keep running.
    */
   async deleteLaunchTemplate(request: DeleteLaunchTemplateRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["compute"]);
     const p0 = pathValue("name", n0, "projects/*/launchTemplates/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -143,6 +144,7 @@ export class LaunchTemplateClient {
         method: "DELETE",
         path: `/v1beta1/${p0}`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -209,6 +211,7 @@ export class LaunchTemplateClient {
    * to another version.
    */
   async deleteLaunchTemplateVersion(request: DeleteLaunchTemplateVersionRequest, options?: CallOptions): Promise<Empty> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["compute"]);
     const p0 = pathValue("name", n0, "projects/*/launchTemplates/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
@@ -217,6 +220,7 @@ export class LaunchTemplateClient {
         method: "DELETE",
         path: `/v1beta1/${p0}:deleteVersion`,
         query: query(request, ["name"]),
+        idempotent: true,
       },
       options,
     );
@@ -359,6 +363,8 @@ export interface UpdateLaunchTemplateRequest {
 export interface DeleteLaunchTemplateRequest {
   /** The launch template to delete. */
   name?: string;
+  /** A UUID; a repeat with the same id deletes nothing again. */
+  requestId?: string;
 }
 
 /** The request for CreateLaunchTemplateVersion. */
@@ -400,6 +406,8 @@ export interface DeleteLaunchTemplateVersionRequest {
    * with the version's number.
    */
   name?: string;
+  /** A UUID; a repeat with the same id deletes nothing again. */
+  requestId?: string;
 }
 
 /**
