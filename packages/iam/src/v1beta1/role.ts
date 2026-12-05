@@ -259,6 +259,7 @@ export class RoleClient {
    * `iam.role.delete` on the role's parent.
    */
   async deleteRole(request: DeleteRoleRequest, options?: CallOptions): Promise<Role> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
     let binding: Request;
@@ -274,6 +275,7 @@ export class RoleClient {
           method: "DELETE",
           path: `/v1beta1/${pathValue("name", n0, "organizations/*/roles/*")}`,
           query: query(request, ["name"]),
+          idempotent: true,
         };
         break;
       case 1:
@@ -281,6 +283,7 @@ export class RoleClient {
           method: "DELETE",
           path: `/v1beta1/${pathValue("name", n0, "projects/*/roles/*")}`,
           query: query(request, ["name"]),
+          idempotent: true,
         };
         break;
       default:
@@ -288,6 +291,7 @@ export class RoleClient {
           method: "DELETE",
           path: `/v1beta1/${pathValue("name", n0, "roles/*")}`,
           query: query(request, ["name"]),
+          idempotent: true,
         };
     }
     return this.service.call<Role>(
@@ -511,6 +515,11 @@ export interface UpdateRoleRequest {
 export interface DeleteRoleRequest {
   /** The custom role to delete. */
   name?: string;
+  /**
+   * A UUID. A repeat of the request with the same `requestId` within a
+   * day returns the role as it is now, without deleting it again.
+   */
+  requestId?: string;
 }
 
 /** The request for UndeleteRole. */
