@@ -53,8 +53,9 @@ export class RouteClient {
   }
 
   /**
-   * Lists a route table's routes, oldest first. Its local routes aren't
-   * listed: they are the table's `localRoutes`.
+   * Lists a route table's routes, oldest first, then the routes of the
+   * gateway endpoints attached to it. Its local routes aren't listed: they
+   * are the table's `localRoutes`.
    */
   async listRoutes(request: ListRoutesRequest, options?: CallOptions): Promise<ListRoutesResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["network"]);
@@ -87,7 +88,9 @@ export class RouteClient {
 
   /**
    * Adds a route to a route table. Refused with `FAILED_PRECONDITION` when
-   * the table has a route to the same destination. The operation is done
+   * the table has a route to the same destination, and with
+   * `INVALID_ARGUMENT` for a route to a gateway endpoint or to exactly a
+   * gateway endpoint service's address `/32`. The operation is done
    * once the change is recorded; the network applies it within seconds.
    *
    * It answers with an operation to wait on, whose result is the Route.
@@ -111,8 +114,11 @@ export class RouteClient {
   }
 
   /**
-   * Removes a route from its route table. The operation is done once the
-   * change is recorded; the network applies it within seconds.
+   * Removes a route from its route table. A gateway endpoint's route is
+   * refused with `FAILED_PRECONDITION` naming the endpoint: it goes when
+   * the table is detached from the endpoint, or the endpoint is deleted.
+   * The operation is done once the change is recorded; the network applies
+   * it within seconds.
    *
    * It answers with an operation to wait on, which has no result.
    */
@@ -137,7 +143,8 @@ export class RouteClient {
 /**
  * A route: traffic to `destination` leaves through one gateway. Set exactly
  * one of `internetGateway`, `natGateway` and `vpnGateway`: they are the
- * oneof `target`.
+ * oneof `target`. Its fourth member, `vpcEndpoint`, is output only: the
+ * route a gateway endpoint adds to each route table it is attached to.
  */
 export interface Route {
   /** The route's resource name. */
@@ -148,7 +155,10 @@ export interface Route {
    * all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT
    * gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block
    * but the default that doesn't overlap the VPC's own IPv4 range. Any other
-   * is refused with `INVALID_ARGUMENT`.
+   * is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a
+   * gateway endpoint service's address, which only the endpoint's own route
+   * takes. A wider block holding that address is taken, and loses to the
+   * endpoint's route as the shorter prefix.
    */
   destination?: string;
   /**
@@ -172,6 +182,15 @@ export interface Route {
    * `INVALID_ARGUMENT`.
    */
   vpnGateway?: string;
+  /**
+   * The full name of the gateway endpoint whose route this is, to its
+   * service's address `/32`. A gateway endpoint adds that route to each
+   * route table it is attached to; it comes and goes with the attachment,
+   * or with the endpoint. A route with this target can't be created:
+   * `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a
+   * member of the oneof.
+   */
+  vpcEndpoint?: string;
 }
 
 /** The request for GetRoute. */

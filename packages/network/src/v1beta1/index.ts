@@ -21,5 +21,6 @@ export * from "./security_group_rule.js";
 export * from "./subnet.js";
 export * from "./target_group.js";
 export * from "./vpc.js";
+export * from "./vpc_endpoint.js";
 export * from "./vpn_connection.js";
 export * from "./vpn_gateway.js";
