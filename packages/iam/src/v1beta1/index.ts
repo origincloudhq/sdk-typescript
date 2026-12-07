@@ -2,6 +2,7 @@
 
 export * from "./audit_log.js";
 export * from "./federated_credential.js";
+export * from "./hmac_key.js";
 export * from "./permission.js";
 export * from "./role.js";
 export * from "./role_binding.js";
