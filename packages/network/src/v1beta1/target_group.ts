@@ -17,10 +17,11 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
 /**
  * Calls TargetGroupService.
  *
- * Target groups: the network interfaces a network load balancer sends a
- * listener's connections to, the port they serve on and how their health is
- * checked. A target group belongs to one VPC; its targets are network
- * interfaces of that VPC in any zone of its region.
+ * Target groups: the instances a network load balancer sends a listener's
+ * connections to, chosen by their tags, the port they serve on and how their
+ * health is checked. A target group belongs to one VPC; its targets are the
+ * network interfaces in that VPC of the project's instances whose tags match
+ * the group's target selector.
  */
 export class TargetGroupClient {
   /**
@@ -83,7 +84,7 @@ export class TargetGroupClient {
   /**
    * Creates a target group in a VPC of the same project and region.
    * Refused with `INVALID_ARGUMENT` naming the field for a value out of its
-   * range, and once the project's or organization's `max_target_groups`
+   * range or a missing target selector, and once the project's or organization's `max_target_groups`
    * quota is used up, 20 by default. The operation is done once the change
    * is recorded.
    *
@@ -108,11 +109,12 @@ export class TargetGroupClient {
   }
 
   /**
-   * Changes a target group's port, health check, deregistration delay and
-   * tags. Its VPC and protocol never change. Targets without a port of their
-   * own move to the new port; a change that would give two targets the same
-   * network interface and port is refused with `FAILED_PRECONDITION`. The
-   * operation is done once the change is recorded.
+   * Changes a target group's target selector, port, health check,
+   * deregistration delay and tags. Its VPC and protocol never change. Every
+   * target moves to a new port. A new target selector takes effect within
+   * seconds: instances it no longer matches are drained and leave the group,
+   * instances it newly matches join it. The operation is done once the
+   * change is recorded.
    *
    * It answers with an operation to wait on, whose result is the TargetGroup.
    */
@@ -135,7 +137,7 @@ export class TargetGroupClient {
   }
 
   /**
-   * Deletes a target group and deregisters its targets. Refused with
+   * Deletes a target group and its targets. Refused with
    * `FAILED_PRECONDITION` while a network load balancer's listener forwards to
    * it. The operation is done once the change is recorded.
    *
@@ -162,8 +164,11 @@ export class TargetGroupClient {
 /**
  * Calls TargetService.
  *
- * Targets: the network interfaces registered with a target group. Creating
- * a target registers the interface; deleting it deregisters the interface.
+ * Targets: the members of a target group. The platform keeps them in step
+ * with the group's target selector: every instance of the group's project
+ * whose tags match the selector is a target, through its network interface
+ * in the group's VPC. A target can't be created, changed or deleted: tag an
+ * instance to make it a target, and remove the tag to drain it out.
  */
 export class TargetClient {
   /**
@@ -222,87 +227,11 @@ export class TargetClient {
       page = { ...page, pageToken: response.nextPageToken };
     }
   }
-
-  /**
-   * Registers a network interface with a target group. The interface has to
-   * be in the target group's VPC, in any zone of its region. Registering an
-   * interface and port the group has already is refused with
-   * `FAILED_PRECONDITION`. A target group holds at most 100 targets by
-   * default, as the `max_targets_per_target_group` quota sets; more are
-   * refused with `INVALID_ARGUMENT`. The operation is done once the change
-   * is recorded.
-   *
-   * It answers with an operation to wait on, whose result is the Target.
-   */
-  async createTarget(request: CreateTargetRequest, options?: CallOptions): Promise<Operation<Target, OperationMetadata>> {
-    if (!request.requestId) request = { ...request, requestId: newRequestId() };
-    const n0 = this.service.relativeName("parent", request.parent, ["network"]);
-    const p0 = pathValue("parent", n0, "projects/*/regions/*/targetGroups/*");
-    if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
-    const op = await this.service.call<LongrunningOperation>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/targets`,
-        body: request.target,
-        query: query(request, ["parent", "target"]),
-        idempotent: true,
-      },
-      options,
-    );
-    return new Operation<Target, OperationMetadata>(this.service, op, "origincloud.network.v1beta1.Target");
-  }
-
-  /**
-   * Changes a target's tags; its interface and port never change. The
-   * operation is done once the change is recorded.
-   *
-   * It answers with an operation to wait on, whose result is the Target.
-   */
-  async updateTarget(request: UpdateTargetRequest, options?: CallOptions): Promise<Operation<Target, OperationMetadata>> {
-    if (!request.requestId) request = { ...request, requestId: newRequestId() };
-    const n0 = this.service.relativeName("target.name", request.target?.name, ["network"]);
-    const p0 = pathValue("target.name", n0, "projects/*/regions/*/targetGroups/*/targets/*");
-    if (n0 !== (request.target?.name ?? "")) request = { ...request, target: { ...request.target, name: n0 } };
-    const op = await this.service.call<LongrunningOperation>(
-      {
-        method: "PATCH",
-        path: `/v1beta1/${p0}`,
-        body: request.target,
-        query: query(request, ["target.name", "target"]),
-        idempotent: true,
-      },
-      options,
-    );
-    return new Operation<Target, OperationMetadata>(this.service, op, "origincloud.network.v1beta1.Target");
-  }
-
-  /**
-   * Deregisters a target from its target group. The operation is done once
-   * the change is recorded.
-   *
-   * It answers with an operation to wait on, which has no result.
-   */
-  async deleteTarget(request: DeleteTargetRequest, options?: CallOptions): Promise<Operation<Empty, OperationMetadata>> {
-    if (!request.requestId) request = { ...request, requestId: newRequestId() };
-    const n0 = this.service.relativeName("name", request.name, ["network"]);
-    const p0 = pathValue("name", n0, "projects/*/regions/*/targetGroups/*/targets/*");
-    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
-    const op = await this.service.call<LongrunningOperation>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
-      options,
-    );
-    return new Operation<Empty, OperationMetadata>(this.service, op, "google.protobuf.Empty");
-  }
 }
 
 /**
- * The network interfaces a network load balancer's listener forwards
- * connections to, and how their health is checked.
+ * The instances a network load balancer's listener forwards connections to,
+ * chosen by their tags, and how their health is checked.
  */
 export interface TargetGroup {
   /** The target group's resource name. */
@@ -314,10 +243,7 @@ export interface TargetGroup {
   vpc?: string;
   /** The traffic the targets receive. */
   protocol?: TargetGroup_Protocol;
-  /**
-   * The port the targets receive traffic on, 1 to 65535, unless a target
-   * names a port of its own.
-   */
+  /** The port the targets receive traffic on, 1 to 65535. */
   port?: number;
   /**
    * How the targets' health is checked. Left out, a TCP check on the
@@ -325,8 +251,8 @@ export interface TargetGroup {
    */
   healthCheck?: HealthCheck;
   /**
-   * How long a deregistered target keeps its established connections before
-   * they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds
+   * How long a target that leaves the group keeps its established
+   * connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds
    * when left out.
    */
   deregistrationDelay?: string;
@@ -344,6 +270,20 @@ export interface TargetGroup {
    * console shows.
    */
   tags?: Record<string, string>;
+  /**
+   * The tags that choose the group's targets, 1 to 10 pairs, each key and
+   * value written as an instance's tags are. An instance of the group's
+   * project is a target when it carries every pair with exactly that value
+   * and has a network interface attached in the group's VPC; with several
+   * there, the one with the lowest device index, its boot interface first.
+   * A stopped instance stays a target, and its health checks take it out of
+   * rotation. An instance that stops matching, because a tag or the selector
+   * changed, its interface was detached or it was deleted, is drained for
+   * the group's `deregistrationDelay` and then leaves the group. Anyone who
+   * may change an instance's tags can make it a target of any group of the
+   * project that selects them.
+   */
+  targetSelector?: Record<string, string>;
 }
 
 /** The traffic a target group's targets receive. */
@@ -424,36 +364,32 @@ export const HealthCheck_Protocol = {
 /** How a target is probed. */
 export type HealthCheck_Protocol = (typeof HealthCheck_Protocol)[keyof typeof HealthCheck_Protocol];
 
-/** A network interface registered with a target group. */
+/**
+ * A member of a target group: an instance whose tags match the group's
+ * target selector, through its network interface in the group's VPC. Kept by
+ * the platform; it can't be created, changed or deleted.
+ */
 export interface Target {
-  /** The target's resource name. */
+  /**
+   * The target's resource name. It stays the same for as long as the same
+   * network interface is a member.
+   */
   name?: string;
   /**
-   * The network interface that receives the traffic, by its full name: an
-   * interface of the target group's VPC, in any zone of its region.
+   * The network interface that receives the traffic, by its full name: the
+   * matched instance's interface in the target group's VPC. It receives the
+   * traffic on the target group's port.
    */
   networkInterface?: string;
-  /**
-   * The port the interface receives traffic on, 1 to 65535. 0 or not set:
-   * the target group's port.
-   */
-  port?: number;
   /** The target's health as its health checks last found it. */
   health?: TargetHealth;
-  /** When the target was registered. */
+  /** When the instance joined the target group. */
   createTime?: string;
   /**
-   * The principal that registered the target, by its full name on iam:
-   * `//iam.origincloudapis.eu/users/{user}`,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
-   * or a platform service agent's or service's name when the platform did.
+   * The instance whose tags matched the target selector, by its full name:
+   * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.
    */
-  creator?: string;
-  /**
-   * Labels of your own, at most 50. The `origin:name` tag is the name the
-   * console shows.
-   */
-  tags?: Record<string, string>;
+  instance?: string;
 }
 
 /** A target's health. */
@@ -488,7 +424,7 @@ export const TargetHealth_State = {
   /** The target fails its health checks and receives no new connections. */
   UNHEALTHY: "UNHEALTHY",
   /**
-   * The target is being deregistered: it receives no new connections and
+   * The target is leaving the group: it receives no new connections and
    * keeps its established ones until the deregistration delay ends.
    */
   DRAINING: "DRAINING",
@@ -540,8 +476,9 @@ export interface CreateTargetGroupRequest {
    */
   parent?: string;
   /**
-   * The target group to create: its VPC, protocol and port, and optionally
-   * its health check, deregistration delay and tags.
+   * The target group to create: its VPC, protocol, port and target
+   * selector, and optionally its health check, deregistration delay and
+   * tags.
    */
   targetGroup?: TargetGroup;
   /**
@@ -556,8 +493,8 @@ export interface UpdateTargetGroupRequest {
   /** The target group, by its name, with the fields to change. */
   targetGroup?: TargetGroup;
   /**
-   * The fields to change: `port`, `healthCheck`, `deregistrationDelay`,
-   * `tags`, or `*`. `healthCheck` replaces the whole check: a field of it
+   * The fields to change: `targetSelector`, `port`, `healthCheck`,
+   * `deregistrationDelay`, `tags`, or `*`. `healthCheck` replaces the whole check: a field of it
    * left out takes its default.
    */
   updateMask?: string;
@@ -607,47 +544,4 @@ export interface ListTargetsResponse {
   targets?: Target[];
   /** The token for the next page; empty on the last one. */
   nextPageToken?: string;
-}
-
-/** The request for CreateTarget. */
-export interface CreateTargetRequest {
-  /**
-   * The target group to register the target with,
-   * `projects/{project}/regions/{region}/targetGroups/{target_group}`.
-   */
-  parent?: string;
-  /**
-   * The target to register: its network interface, and optionally its port
-   * and tags.
-   */
-  target?: Target;
-  /**
-   * A UUID; a repeat with the same id returns the first request's
-   * operation instead of registering the target again.
-   */
-  requestId?: string;
-}
-
-/** The request for UpdateTarget. */
-export interface UpdateTargetRequest {
-  /** The target, by its name, with the fields to change. */
-  target?: Target;
-  /** The fields to change: `tags`, or `*`. */
-  updateMask?: string;
-  /**
-   * A UUID; a repeat with the same id returns the first request's
-   * operation instead of changing the target again.
-   */
-  requestId?: string;
-}
-
-/** The request for DeleteTarget. */
-export interface DeleteTargetRequest {
-  /** The target to deregister. */
-  name?: string;
-  /**
-   * A UUID; a repeat with the same id returns the first request's
-   * operation.
-   */
-  requestId?: string;
 }
