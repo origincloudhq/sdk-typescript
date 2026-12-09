@@ -9,8 +9,12 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  * The metrics the platform collects for a project's compute instances,
  * health checks, volumes, network interfaces and network load balancers: CPU
  * time, a health check's history, network traffic, volume reads and writes,
- * and a load balancer's connections, bytes and targets' health. Every metric
- * is a
+ * and a load balancer's connections, bytes and targets' health.
+ *
+ * A metric is named `{service host}/{resource type}/{counter}`, such as
+ * `network.origincloudapis.eu/network_load_balancer/new_connections`: the
+ * host of the service that owns the resource the metric describes, that
+ * resource's kind in snake_case, and what is counted. Every metric is a
  * counter, a running total that grows while the instance runs. A query
  * never returns the raw total: for each period of the window it asks for,
  * it returns the counter's average per-second increase over the period
@@ -103,9 +107,11 @@ export interface QueryTimeSeriesRequest {
    */
   resource?: string;
   /**
-   * The metrics to return, such as `oc_compute_instance_cpu_seconds_total`,
-   * at least one, each one the resource's kind may be queried on. A metric
-   * of another kind of resource is refused with `INVALID_ARGUMENT`.
+   * The metrics to return, such as
+   * `compute.origincloudapis.eu/instance/cpu_seconds`, at least one, each
+   * one the resource's kind may be queried on. A metric of another kind of
+   * resource, or a name that isn't a metric, is refused with
+   * `INVALID_ARGUMENT`.
    */
   metrics?: string[];
   /** The start of the window: the first point is at it. */
@@ -147,7 +153,10 @@ export interface QueryTimeSeriesResponse {
 
 /** A metric of one resource over the window: its points, in time order. */
 export interface TimeSeries {
-  /** The metric, as asked. */
+  /**
+   * The metric, as asked, such as
+   * `compute.origincloudapis.eu/instance/cpu_seconds`.
+   */
   metric?: string;
   /** The resource's full name, as asked. */
   resource?: string;
