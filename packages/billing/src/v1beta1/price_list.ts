@@ -66,7 +66,9 @@ export interface PriceList {
    * `observability_ingested_sample`, `dns_hosted_zone`, `dns_query`,
    * `secretmanager_secret_version`, `secretmanager_access`, `kms_key_version`,
    * `kms_request`, `network_vpn_data_processed`, `network_vpn_connection`,
-   * `networkLoadBalancer`, `healthCheck`.
+   * `networkLoadBalancer`, `healthCheck`, `objectstorage_storage`,
+   * `objectstorage_request_write`, `objectstorage_request_read`,
+   * `objectstorage_egress`.
    */
   families?: PriceFamily[];
 }
