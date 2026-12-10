@@ -72,10 +72,14 @@ export class MetricClient {
    * A query is limited in what it costs. Its points, the window's length
    * divided by `period`, rounded down, for each series it returns, are at
    * most 11,000 in all, and an organization may run 60 queries a minute and 4 at
-   * a time, however many resources each names. A query over any of these
-   * limits is refused with `FAILED_PRECONDITION`, the same message for all
-   * three: one within the points limit succeeds when sent again a few
-   * seconds later.
+   * a time, however many resources each names. A query over the points
+   * limit is refused with `INVALID_ARGUMENT`, naming its points and the
+   * limit: it fails the same way whenever it is sent, so ask for a longer
+   * `period`, a shorter window, or fewer metrics or resources. A query over
+   * the rate or the concurrency limit is refused with `RESOURCE_EXHAUSTED`,
+   * HTTP 429 and the reason `RATE_LIMITED`, naming the limit: send it again
+   * after the delay its `RetryInfo` gives as `retryDelay`, and its
+   * `Retry-After` header in whole seconds.
    *
    * Each query answered is billed as one request, however many resources,
    * series or points it returns; a refused one isn't.
