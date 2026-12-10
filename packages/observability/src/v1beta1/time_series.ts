@@ -70,8 +70,8 @@ export class MetricClient {
    * first denied resource.
    *
    * A query is limited in what it costs. Its points, the window's length
-   * divided by `period`, plus one, for each series it returns, are at most
-   * 11,000 in all, and an organization may run 60 queries a minute and 4 at
+   * divided by `period`, rounded down, for each series it returns, are at
+   * most 11,000 in all, and an organization may run 60 queries a minute and 4 at
    * a time, however many resources each names. A query over any of these
    * limits is refused with `FAILED_PRECONDITION`, the same message for all
    * three: one within the points limit succeeds when sent again a few
@@ -133,15 +133,26 @@ export interface QueryTimeSeriesRequest {
    * `INVALID_ARGUMENT`, naming it.
    */
   metrics?: string[];
-  /** The start of the window: the first point is at it. */
+  /**
+   * The start of the window: the first point covers the first period after
+   * it, and ends one `period` after it. No point covers time before it.
+   */
   startTime?: string;
-  /** The end of the window, not before `startTime`. */
+  /**
+   * The end of the window, at least one `period` after `startTime`. The
+   * last point ends at the last whole period's end at or before it: a
+   * window that isn't a multiple of `period` drops its last, partial
+   * period.
+   */
   endTime?: string;
   /**
-   * The length of each period, in whole seconds, at least one: the points
-   * are this far apart, and each covers the period that ends at it. A
-   * value is collected every 30 seconds and a point needs two inside its
-   * period, so a period under 60 seconds often has none.
+   * The length of each period, in whole seconds, at least one and not
+   * longer than the window, or the query is refused with
+   * `INVALID_ARGUMENT`. The window has its length divided by the period,
+   * rounded down, periods. The points are this far apart, and each covers
+   * the period that ends at it. A value is collected every 30 seconds and a
+   * point needs two inside its period, so a period under 60 seconds often
+   * has none.
    */
   period?: string;
   /** How each point is computed. */
