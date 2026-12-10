@@ -161,6 +161,24 @@ export interface QueryTimeSeriesRequest {
   period?: string;
   /** How each point is computed. */
   statistic?: QueryTimeSeriesRequest_Statistic;
+  /**
+   * The label values to select, each `{label}={value}`, such as
+   * `network=internet`: only the series carrying every one of them are
+   * read, and each answer is still one series per resource and metric,
+   * summed over the labels not selected. Empty selects all of them.
+   *
+   * Each label is one every metric asked has, given once, with one of its
+   * values: a bucket's `requests` have `operation_class` (`read`, `write`,
+   * `list` or `delete`) and `status_class` (`2xx`, `3xx`, `4xx` or `5xx`),
+   * its `received_bytes` and `sent_bytes` have `network` (`internet` or
+   * `platform`), and no other metric has labels. A label a metric asked
+   * doesn't have, a value it doesn't take, a label given twice or an entry
+   * without `=` is refused with `INVALID_ARGUMENT`, naming the label and the
+   * metric. So a query that filters on `network` asks for a bucket's
+   * traffic alone. In REST, repeat the query parameter:
+   * `labelFilters=network=internet`.
+   */
+  labelFilters?: string[];
 }
 
 /** How each point is computed from the counter over its period. */
