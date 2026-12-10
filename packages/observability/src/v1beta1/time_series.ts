@@ -60,19 +60,25 @@ export class MetricClient {
   }
 
   /**
-   * Returns a resource's time series for the metrics asked, one per
-   * metric, in the order asked. Needs `observability.metric.get` on the
-   * resource.
+   * Returns the time series of up to 20 resources for the metrics asked:
+   * one series for each resource and metric the metric may be queried on,
+   * ordered by resource as asked, then by metric as asked. One query can mix
+   * kinds, such as an instance with its volumes and network interfaces:
+   * a metric is answered for the resources of its kind and left out for the
+   * others. Needs `observability.metric.get` on every resource: if one is
+   * denied, the whole query is refused with `PERMISSION_DENIED`, naming the
+   * first denied resource.
    *
    * A query is limited in what it costs. Its points, the window's length
-   * divided by `period`, plus one, for each of its metrics, are at most
+   * divided by `period`, plus one, for each series it returns, are at most
    * 11,000 in all, and an organization may run 60 queries a minute and 4 at
-   * a time. A query over any of these limits is refused with
-   * `FAILED_PRECONDITION`, the same message for all three: one within the
-   * points limit succeeds when sent again a few seconds later.
+   * a time, however many resources each names. A query over any of these
+   * limits is refused with `FAILED_PRECONDITION`, the same message for all
+   * three: one within the points limit succeeds when sent again a few
+   * seconds later.
    *
-   * Each query answered is billed as one request, however many series or
-   * points it returns; a refused one isn't.
+   * Each query answered is billed as one request, however many resources,
+   * series or points it returns; a refused one isn't.
    */
   async queryTimeSeries(request: QueryTimeSeriesRequest, options?: CallOptions): Promise<QueryTimeSeriesResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
@@ -92,11 +98,11 @@ export class MetricClient {
 
 /** The request for QueryTimeSeries. */
 export interface QueryTimeSeriesRequest {
-  /** The project the resource is in, `projects/{project}`. */
+  /** The project the resources are in, `projects/{project}`. */
   parent?: string;
   /**
-   * The full name of the resource whose metrics to return, in `parent`: an
-   * instance,
+   * The full names of the resources whose metrics to return, 1 to 20, each
+   * in `parent` and none twice: an instance,
    * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`,
    * a health check,
    * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/healthChecks/{health_check}`,
@@ -114,14 +120,17 @@ export interface QueryTimeSeriesRequest {
    * `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`,
    * or a bucket,
    * `//objectstorage.origincloudapis.eu/projects/{project}/regions/{region}/buckets/{bucket}`.
+   * More than 20, one named twice, or one outside `parent` is refused with
+   * `INVALID_ARGUMENT`. In REST, repeat the query parameter: `resources=…&resources=…`.
    */
-  resource?: string;
+  resources?: string[];
   /**
    * The metrics to return, such as
-   * `compute.origincloudapis.eu/instance/cpu_seconds`, at least one, each
-   * one the resource's kind may be queried on. A metric of another kind of
-   * resource, or a name that isn't a metric, is refused with
-   * `INVALID_ARGUMENT`.
+   * `compute.origincloudapis.eu/instance/cpu_seconds`, at least one. Each
+   * is answered for every resource of a kind it may be queried on and left
+   * out for the others. A metric that may be queried on none of the
+   * resources, or a name that isn't a metric, is refused with
+   * `INVALID_ARGUMENT`, naming it.
    */
   metrics?: string[];
   /** The start of the window: the first point is at it. */
@@ -157,7 +166,10 @@ export type QueryTimeSeriesRequest_Statistic = (typeof QueryTimeSeriesRequest_St
 
 /** The response for QueryTimeSeries. */
 export interface QueryTimeSeriesResponse {
-  /** One series per metric asked, in the order asked. */
+  /**
+   * One series for each resource asked and each metric asked that may be
+   * queried on it: ordered by resource as asked, then by metric as asked.
+   */
   timeSeries?: TimeSeries[];
 }
 
