@@ -16,7 +16,8 @@
     "packages/dns",
     "packages/sts",
     "packages/kms",
-    "packages/secretmanager"
+    "packages/secretmanager",
+    "packages/objectstorage"
   ],
   "engines": {
     "node": ">=20"

@@ -15,6 +15,7 @@ export const RESOURCE_SERVICES: readonly string[] = Object.freeze([
   "kms",
   "location",
   "network",
+  "objectstorage",
   "pvs",
   "resourcemanager",
   "secretmanager",

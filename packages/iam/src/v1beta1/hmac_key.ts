@@ -27,7 +27,7 @@ import {
  * A key signs S3 requests at the S3 endpoint of Object Storage only; no
  * other endpoint accepts it, and the STS exchanges none. A request signed
  * with it acts with all of its service account's permissions. A bucket
- * accepts it only while the bucket's `hmac_key_access` is `ALLOWED`; a new
+ * accepts it only while the bucket's `hmacKeyAccess` is `ALLOWED`; a new
  * bucket's is `DENIED`. A key belongs to no project and no region.
  *
  * The secret is returned once, by CreateHmacKey and by RotateHmacKey, and in
