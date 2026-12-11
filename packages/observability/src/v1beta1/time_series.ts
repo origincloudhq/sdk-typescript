@@ -103,6 +103,41 @@ export class MetricClient {
   }
 
   /**
+   * Returns a project's busiest resources of one kind for a metric, each
+   * with its time series, and the project's total, such as the 5 instances
+   * that used the most CPU time and the CPU time of all its instances. The
+   * resources are ranked by the metric's increase over the whole window,
+   * highest first. The kinds are compute instances, network interfaces and
+   * volumes: the metric's kind. Needs `observability.metric.get` on the
+   * project; holding it on some of the project's resources isn't enough.
+   *
+   * Only the series that name their resource by its full name are read: the
+   * values collected before resources were named that way aren't ranked or
+   * summed.
+   *
+   * A query is limited in what it costs, as `QueryTimeSeries` is, and counts
+   * against the same limits as one query: its points, the window's length
+   * divided by `period`, rounded down, for each ranked series and for the
+   * total, `limit` + 1 series in all, are at most 11,000. Each query
+   * answered is billed as one request, however many series it returns; a
+   * refused one isn't.
+   */
+  async queryTopTimeSeries(request: QueryTopTimeSeriesRequest, options?: CallOptions): Promise<QueryTopTimeSeriesResponse> {
+    const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
+    const p0 = pathValue("parent", n0, "projects/*");
+    if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    return this.service.call<QueryTopTimeSeriesResponse>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}/timeSeries:queryTop`,
+        query: query(request, ["parent"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
    * Lists the metrics a project can query, each with its units, the resource
    * types it can be queried on and the statistics it can be read with, in a
    * fixed order. Needs `observability.metric.list` on the project. Every
@@ -280,6 +315,70 @@ export interface Point {
   endTime?: string;
   /** The statistic's value, in the series' `unit`. */
   value?: number;
+}
+
+/** The request for QueryTopTimeSeries. */
+export interface QueryTopTimeSeriesRequest {
+  /** The project whose resources to rank, `projects/{project}`. */
+  parent?: string;
+  /**
+   * The metric to rank the resources by, such as
+   * `compute.origincloudapis.eu/instance/cpu_seconds`. Its kind is the kind
+   * of resource ranked: a compute instance's, a network interface's or a
+   * volume's metric. A metric of another kind, or a name that isn't a
+   * metric, is refused with `INVALID_ARGUMENT`.
+   */
+  metric?: string;
+  /** The start of the window, as in QueryTimeSeries. */
+  startTime?: string;
+  /**
+   * The end of the window, at least one `period` after `startTime`, as in
+   * QueryTimeSeries. The resources are ranked by their values up to it.
+   */
+  endTime?: string;
+  /** The length of each period, in whole seconds, as in QueryTimeSeries. */
+  period?: string;
+  /** How each point, and each resource's `windowValue`, is computed. */
+  statistic?: QueryTimeSeriesRequest_Statistic;
+  /**
+   * How many resources to return, 1 to 10; 0 means 5. A value outside 0 to
+   * 10 is refused with `INVALID_ARGUMENT`.
+   */
+  limit?: number;
+}
+
+/** The response for QueryTopTimeSeries. */
+export interface QueryTopTimeSeriesResponse {
+  /**
+   * The busiest resources, at most `limit`, highest `windowValue` first.
+   * Empty when none of the project's resources of the metric's kind has
+   * values in the window.
+   */
+  ranked?: RankedTimeSeries[];
+  /**
+   * The sum over all the project's resources of the metric's kind, not
+   * only the ranked ones. Its `resource` is the project's full name,
+   * `//resourcemanager.origincloudapis.eu/projects/{project}`. It has no
+   * points when none of them has values in the window.
+   */
+  total?: TimeSeries;
+}
+
+/**
+ * One of a project's busiest resources: its time series and the value it
+ * was ranked by.
+ */
+export interface RankedTimeSeries {
+  /**
+   * The resource's series over the window. Its `resource` is the
+   * resource's full name.
+   */
+  series?: TimeSeries;
+  /**
+   * The metric over the whole window: under `RATE` the average per-second
+   * increase over it, under `INCREASE` the total increase over it.
+   */
+  windowValue?: number;
 }
 
 /** The request for ListMetricDescriptors. */
