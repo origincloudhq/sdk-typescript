@@ -20,7 +20,9 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  * counter, a running total that grows while the instance runs. A query
  * never returns the raw total: for each period of the window it asks for,
  * it returns the counter's average per-second increase over the period
- * (`RATE`) or its total increase (`INCREASE`). The platform collects a value
+ * (`RATE`) or its total increase (`INCREASE`), and each series names the
+ * unit its values are in for the statistic asked, such as `bytes/s` under
+ * `RATE` and `bytes` under `INCREASE`. The platform collects a value
  * for each counter every 30 seconds while the instance runs, and keeps the
  * values for 90 days. A volume or a network interface is measured through
  * the instance it is attached to, so it has values only while attached to a
@@ -101,7 +103,7 @@ export class MetricClient {
   }
 
   /**
-   * Lists the metrics a project can query, each with its unit, the resource
+   * Lists the metrics a project can query, each with its units, the resource
    * types it can be queried on and the statistics it can be read with, in a
    * fixed order. Needs `observability.metric.list` on the project. Every
    * project lists the same metrics today. A listing isn't billed.
@@ -252,10 +254,16 @@ export interface TimeSeries {
   /** The resource's full name, as asked. */
   resource?: string;
   /**
-   * The unit of the counter: `seconds`, `bytes`, `operations`,
-   * `connections`, `requests` or `byte_seconds`. A `RATE` of a `bytes`
-   * counter is bytes per second, and of a `byte_seconds` counter the
-   * average bytes stored.
+   * The unit the points' values are in, for the statistic asked: the
+   * metric's descriptor's `unit` under `INCREASE`, its `rateUnit` under
+   * `RATE`. Under `INCREASE` it is `seconds`, `bytes`, `operations`,
+   * `connections`, `requests` or `byte_seconds`. Under `RATE` it is
+   * `bytes/s`, `operations/s`, `connections/s` or `requests/s` for a count
+   * per second; `bytes` for the average bytes stored; `vcpus` for the
+   * average number of busy vCPUs; `connections` for the average number of
+   * connections open at once; `targets` for the average number of healthy
+   * or unhealthy targets, from 0 to 1 on a single target; or `ratio` for a
+   * health check's share of the period, from 0 to 1.
    */
   unit?: string;
   /**
@@ -270,7 +278,7 @@ export interface TimeSeries {
 export interface Point {
   /** The end of the period. */
   endTime?: string;
-  /** The statistic's value, in the series' `unit`, per second for `RATE`. */
+  /** The statistic's value, in the series' `unit`. */
   value?: number;
 }
 
@@ -332,9 +340,9 @@ export interface MetricDescriptor {
   /** What the metric counts, and how to read it. */
   description?: string;
   /**
-   * The unit of the counter: `seconds`, `bytes`, `operations`,
-   * `connections`, `requests` or `byte_seconds`. A `RATE` of it is that unit
-   * per second.
+   * The unit of the counter, which a series read with `INCREASE` is in:
+   * `seconds`, `bytes`, `operations`, `connections`, `requests` or
+   * `byte_seconds`.
    */
   unit?: string;
   /** How the metric's values behave over time. */
@@ -353,6 +361,16 @@ export interface MetricDescriptor {
    * price.
    */
   billedPerSample?: boolean;
+  /**
+   * The unit a series read with `RATE` is in, the counter's average
+   * per-second increase: `bytes/s`, `operations/s`, `connections/s` or
+   * `requests/s` for a count; `bytes` for a `byte_seconds` counter, the
+   * average bytes stored; and for a counter of `seconds` what its rate
+   * counts: `vcpus`, busy vCPUs; `connections`, connections open at once;
+   * `targets`, healthy or unhealthy targets, from 0 to 1 on a single
+   * target; or `ratio`, a health check's share of the period, from 0 to 1.
+   */
+  rateUnit?: string;
 }
 
 /** How a metric's values behave over time. */
