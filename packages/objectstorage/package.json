@@ -1,6 +1,6 @@
 {
   "name": "@origincloud/objectstorage",
-  "version": "0.113.0",
+  "version": "0.114.0",
   "description": "Origin Cloud's objectstorage service: buckets: the containers of S3-compatible object storage, which S3 clients address by the bucket's name alone.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/origincloudhq/sdk-typescript#readme",
@@ -34,9 +34,9 @@
     "!dist/**/*.tsbuildinfo"
   ],
   "peerDependencies": {
-    "@origincloud/core": "^0.113.0"
+    "@origincloud/core": "^0.114.0"
   },
   "devDependencies": {
-    "@origincloud/core": "^0.113.0"
+    "@origincloud/core": "^0.114.0"
   }
 }
