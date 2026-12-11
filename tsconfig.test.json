@@ -20,6 +20,7 @@
     { "path": "packages/dns" },
     { "path": "packages/sts" },
     { "path": "packages/kms" },
-    { "path": "packages/secretmanager" }
+    { "path": "packages/secretmanager" },
+    { "path": "packages/objectstorage" }
   ]
 }

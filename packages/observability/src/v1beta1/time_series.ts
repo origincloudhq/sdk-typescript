@@ -8,9 +8,10 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  *
  * The metrics the platform collects for a project's compute instances,
  * health checks, volumes, network interfaces, network load balancers and
- * Object Storage buckets: CPU time, a health check's history, network
- * traffic, volume reads and writes, a load balancer's connections, bytes and
- * targets' health, and a bucket's requests, traffic and stored bytes.
+ * Object Storage buckets, and the list of them: CPU time, a health check's
+ * history, network traffic, volume reads and writes, a load balancer's
+ * connections, bytes and targets' health, and a bucket's requests, traffic
+ * and stored bytes.
  *
  * A metric is named `{service host}/{resource type}/{counter}`, such as
  * `network.origincloudapis.eu/network_load_balancer/new_connections`: the
@@ -97,6 +98,41 @@ export class MetricClient {
       },
       options,
     );
+  }
+
+  /**
+   * Lists the metrics a project can query, each with its unit, the resource
+   * types it can be queried on and the statistics it can be read with, in a
+   * fixed order. Needs `observability.metric.list` on the project. Every
+   * project lists the same metrics today. A listing isn't billed.
+   */
+  async listMetricDescriptors(request: ListMetricDescriptorsRequest, options?: CallOptions): Promise<ListMetricDescriptorsResponse> {
+    const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
+    const p0 = pathValue("parent", n0, "projects/*");
+    if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    return this.service.call<ListMetricDescriptorsResponse>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}/metricDescriptors`,
+        query: query(request, ["parent"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
+   * Iterates over everything listMetricDescriptors lists from the request's page on,
+   * fetching the next page as the loop reaches it. A page that fails ends
+   * the iteration with its error.
+   */
+  async *allMetricDescriptors(request: ListMetricDescriptorsRequest, options?: CallOptions): AsyncGenerator<MetricDescriptor, void, undefined> {
+    for (let page = request; ; ) {
+      const response = await this.listMetricDescriptors(page, options);
+      yield* response.metricDescriptors ?? [];
+      if (!response.nextPageToken) return;
+      page = { ...page, pageToken: response.nextPageToken };
+    }
   }
 }
 
@@ -237,3 +273,99 @@ export interface Point {
   /** The statistic's value, in the series' `unit`, per second for `RATE`. */
   value?: number;
 }
+
+/** The request for ListMetricDescriptors. */
+export interface ListMetricDescriptorsRequest {
+  /** The project whose metrics to list, `projects/{project}`. */
+  parent?: string;
+  /**
+   * The most metrics to return; the server clamps it, and 0 means its
+   * default.
+   */
+  pageSize?: number;
+  /**
+   * A previous response's `nextPageToken`, for the page after it. The
+   * other fields must be the same as in the request that returned it.
+   */
+  pageToken?: string;
+  /**
+   * Only the metrics whose name starts with this, such as
+   * `network.origincloudapis.eu/` for a service's metrics or
+   * `network.origincloudapis.eu/network_load_balancer/` for those named for
+   * a resource type. Every metric when left empty. A prefix no name starts
+   * with lists none.
+   */
+  prefix?: string;
+  /**
+   * Only the metrics that can be queried on this resource type, written as
+   * a descriptor's `resourceTypes` are, such as
+   * `network.origincloudapis.eu/Target`. A metric matches when the type is
+   * any of its `resourceTypes`, not only the one its name is typed by: a
+   * target lists the load balancer's traffic metrics too. Every metric when
+   * left empty. A type no metric can be queried on is refused with
+   * `INVALID_ARGUMENT`.
+   */
+  resourceType?: string;
+}
+
+/** The response for ListMetricDescriptors. */
+export interface ListMetricDescriptorsResponse {
+  /** The metrics of this page. */
+  metricDescriptors?: MetricDescriptor[];
+  /** The token of the next page, empty on the last. */
+  nextPageToken?: string;
+}
+
+/**
+ * A metric a project can query: what it counts, in which unit, on which
+ * resource types and with which statistics.
+ */
+export interface MetricDescriptor {
+  /**
+   * The metric's name, `{service host}/{resource type}/{counter}`, such as
+   * `network.origincloudapis.eu/network_load_balancer/new_connections`: what
+   * QueryTimeSeries takes in `metrics` and answers in each series' `metric`.
+   */
+  name?: string;
+  /** The metric's name for people, such as `CPU time`. */
+  displayName?: string;
+  /** What the metric counts, and how to read it. */
+  description?: string;
+  /**
+   * The unit of the counter: `seconds`, `bytes`, `operations`,
+   * `connections`, `requests` or `byte_seconds`. A `RATE` of it is that unit
+   * per second.
+   */
+  unit?: string;
+  /** How the metric's values behave over time. */
+  kind?: MetricDescriptor_Kind;
+  /**
+   * The resource types the metric can be queried on, `{service host}/{Kind}`,
+   * such as `network.origincloudapis.eu/Listener`. A query of it on a
+   * resource of any other type is refused with `INVALID_ARGUMENT`.
+   */
+  resourceTypes?: string[];
+  /** The statistics QueryTimeSeries reads the metric with. */
+  statistics?: QueryTimeSeriesRequest_Statistic[];
+  /**
+   * Whether each value collected of the metric is billed as an ingested
+   * sample. When false, its values are included in its resource's own
+   * price.
+   */
+  billedPerSample?: boolean;
+}
+
+/** How a metric's values behave over time. */
+export const MetricDescriptor_Kind = {
+  /** Not set. */
+  KIND_UNSPECIFIED: "KIND_UNSPECIFIED",
+  /**
+   * A running total that grows while it is collected and starts again
+   * from zero when its resource restarts. A query reads its `RATE` or its
+   * `INCREASE` over each period, never its raw total.
+   */
+  COUNTER: "COUNTER",
+} as const;
+
+/** How a metric's values behave over time. */
+export type MetricDescriptor_Kind = (typeof MetricDescriptor_Kind)[keyof typeof MetricDescriptor_Kind];

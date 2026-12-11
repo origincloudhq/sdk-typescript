@@ -33,7 +33,7 @@ test("a parent takes the full name of the project it refers to", async () => {
   });
   closers.push(server.close);
   const metrics = new MetricClient(new Client({ endpoint: server.url, credentials: accessToken("t") }));
-  const query = { metrics: ["oc_compute_instance_cpu_seconds_total"], resource: "projects/p/zones/z/instances/i-1" };
+  const query = { metrics: ["oc_compute_instance_cpu_seconds_total"], resources: ["//compute.origincloudapis.eu/projects/p/zones/z/instances/i-1"] };
 
   for (const parent of ["projects/p", "//resourcemanager.origincloudapis.eu/projects/p"]) {
     await metrics.queryTimeSeries({ ...query, parent });
