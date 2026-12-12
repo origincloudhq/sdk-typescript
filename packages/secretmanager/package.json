@@ -1,6 +1,6 @@
 {
   "name": "@origincloud/secretmanager",
-  "version": "0.117.0",
+  "version": "0.118.0",
   "description": "Origin Cloud's secretmanager service: secrets: small confidential values, such as a database password, an API key or a TLS private key, kept encrypted and versioned by the platform and read by the people and workloads you allow.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/origincloudhq/sdk-typescript#readme",
@@ -34,9 +34,9 @@
     "!dist/**/*.tsbuildinfo"
   ],
   "peerDependencies": {
-    "@origincloud/core": "^0.117.0"
+    "@origincloud/core": "^0.118.0"
   },
   "devDependencies": {
-    "@origincloud/core": "^0.117.0"
+    "@origincloud/core": "^0.118.0"
   }
 }
