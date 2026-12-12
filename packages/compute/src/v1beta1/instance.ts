@@ -153,8 +153,11 @@ export class InstanceClient {
    * `instanceType` needs the
    * instance `STOPPED`, and is refused with `FAILED_PRECONDITION`
    * otherwise; it takes effect at the next start. A larger type is checked
-   * against the same vCPU quota a launch is. The operation is done once the
-   * instance shows the change.
+   * against the same vCPU quota a launch is. With the instance's `etag`,
+   * refused with `CONFLICT` unless the instance still has it, so a change
+   * read from an older version, such as a tag map edited and written back
+   * whole, can't overwrite another writer's. The operation is done once
+   * the instance shows the change.
    *
    * It answers with an operation to wait on, whose result is the Instance.
    */
@@ -433,6 +436,15 @@ export interface Instance {
    * Changeable at any time before the instance is terminated.
    */
   shutdownBehavior?: ShutdownBehavior;
+  /**
+   * The instance's version, which changes whenever its state, state
+   * reason, type, tags, service account or shutdown behavior does. Given
+   * to UpdateInstance, the update is refused with `CONFLICT` unless the
+   * instance is still this version: read it again and retry with the
+   * current one. Left empty, the update applies to whatever version the
+   * instance has.
+   */
+  etag?: string;
 }
 
 /** Where the instance is in its lifecycle. */
@@ -689,7 +701,10 @@ export interface LaunchInstanceRequest {
 
 /** The request for UpdateInstance. */
 export interface UpdateInstanceRequest {
-  /** The instance, by its name, with the fields to change. */
+  /**
+   * The instance, by its name, with the fields to change, and optionally
+   * the `etag` it must still have.
+   */
   instance?: Instance;
   /**
    * The fields to change: any of `instanceType`, `tags`,
