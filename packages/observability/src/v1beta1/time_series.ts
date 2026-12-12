@@ -227,9 +227,10 @@ export interface QueryTimeSeriesRequest {
    * longer than the window, or the query is refused with
    * `INVALID_ARGUMENT`. The window has its length divided by the period,
    * rounded down, periods. The points are this far apart, and each covers
-   * the period that ends at it. A value is collected every 30 seconds and a
-   * point needs two inside its period, so a period under 60 seconds often
-   * has none.
+   * the period that ends at it. A value is collected every 30 seconds, so a
+   * period under 60 seconds often holds none and has no point. A point is
+   * the counter's exact change over its period, so a short one loses
+   * nothing.
    */
   period?: string;
   /** How each point is computed. */
@@ -263,7 +264,13 @@ export const QueryTimeSeriesRequest_Statistic = {
    * second.
    */
   RATE: "RATE",
-  /** The total increase over the period, such as bytes transferred in it. */
+  /**
+   * The total increase over the period, such as bytes transferred in it:
+   * the counter's exact change from its last value collected at or before
+   * the period's start to its last at or before its end, never
+   * extrapolated. A counter that drops started again from zero, and its
+   * new value counts in full.
+   */
   INCREASE: "INCREASE",
 } as const;
 
