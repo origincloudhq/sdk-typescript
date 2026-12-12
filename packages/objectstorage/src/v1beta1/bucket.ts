@@ -15,7 +15,7 @@ import {
  * Calls ObjectStorageService.
  *
  * Buckets: creating, reading, listing and deleting them, and switching
- * whether they accept HMAC keys.
+ * whether they accept HMAC keys and whether their objects are public.
  */
 export class ObjectStorageClient {
   /**
@@ -163,6 +163,37 @@ export class ObjectStorageClient {
       options,
     );
   }
+
+  /**
+   * Switches whether anyone may read a bucket's objects without a
+   * credential, and returns the bucket. A new bucket starts `PRIVATE`.
+   * Setting the value the bucket already has succeeds and changes nothing.
+   * A bucket that doesn't exist, or was deleted, is refused with
+   * `NOT_FOUND`. A bucket the platform blocked for abuse (`blocked`) can be
+   * made `PRIVATE`, but not `PUBLIC_READ`: refused with
+   * `FAILED_PRECONDITION`. Needs `objectstorage.bucket.set_public_access`
+   * on the bucket, a permission of its own: whoever may create, delete or
+   * write to a bucket can't publish it without it.
+   *
+   * `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests,
+   * never the bucket's listing and never a write. Anything stored in the
+   * bucket is then readable by anyone who knows or guesses its key.
+   */
+  async setBucketPublicAccess(request: SetBucketPublicAccessRequest, options?: CallOptions): Promise<Bucket> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<Bucket>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:setPublicAccess`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+  }
 }
 
 /**
@@ -225,6 +256,14 @@ export interface Bucket {
    * last ones read.
    */
   usageUpdateTime?: string;
+  /**
+   * Whether anyone may read the bucket's objects without a credential.
+   * `PRIVATE` from the bucket's creation, and changed only by
+   * SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject`
+   * to anonymous requests, never the listing or a write: anything in the
+   * bucket is then readable by anyone who knows or guesses its key.
+   */
+  publicAccess?: Bucket_PublicAccess;
 }
 
 /** Whether a bucket accepts requests signed with an HMAC key. */
@@ -246,6 +285,26 @@ export const Bucket_HmacKeyAccess = {
 
 /** Whether a bucket accepts requests signed with an HMAC key. */
 export type Bucket_HmacKeyAccess = (typeof Bucket_HmacKeyAccess)[keyof typeof Bucket_HmacKeyAccess];
+
+/** Whether anyone may read a bucket's objects without a credential. */
+export const Bucket_PublicAccess = {
+  /** Not set. */
+  PUBLIC_ACCESS_UNSPECIFIED: "PUBLIC_ACCESS_UNSPECIFIED",
+  /**
+   * Every request needs a credential; anonymous requests are refused with
+   * S3's `AccessDenied`. The default.
+   */
+  PRIVATE: "PRIVATE",
+  /**
+   * Anonymous `GetObject` and `HeadObject` requests are served: anyone
+   * who knows or guesses an object's key can read it. The listing and
+   * every write still need a credential and a permission.
+   */
+  PUBLIC_READ: "PUBLIC_READ",
+} as const;
+
+/** Whether anyone may read a bucket's objects without a credential. */
+export type Bucket_PublicAccess = (typeof Bucket_PublicAccess)[keyof typeof Bucket_PublicAccess];
 
 /** The request for GetBucket. */
 export interface GetBucketRequest {
@@ -347,6 +406,23 @@ export interface SetBucketHmacKeyAccessRequest {
    * `BAD_REQUEST`.
    */
   hmacKeyAccess?: Bucket_HmacKeyAccess;
+  /**
+   * A UUID; a repeat with the same id within a day returns the bucket as
+   * the first request left it instead of switching it again.
+   */
+  requestId?: string;
+}
+
+/** The request for SetBucketPublicAccess. */
+export interface SetBucketPublicAccessRequest {
+  /** The bucket to switch. */
+  name?: string;
+  /**
+   * `PUBLIC_READ` to let anyone read the bucket's objects without a
+   * credential, `PRIVATE` to require one again.
+   * `PUBLIC_ACCESS_UNSPECIFIED` is refused with `BAD_REQUEST`.
+   */
+  publicAccess?: Bucket_PublicAccess;
   /**
    * A UUID; a repeat with the same id within a day returns the bucket as
    * the first request left it instead of switching it again.
