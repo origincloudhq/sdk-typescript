@@ -10,6 +10,7 @@ export * from "./internet_gateway.js";
 export * from "./nat_gateway.js";
 export * from "./network_interface.js";
 export * from "./network_load_balancer.js";
+export * from "./network_load_balancer_security_group_association.js";
 export * from "./resolver_policy.js";
 export * from "./resolver_policy_association.js";
 export * from "./route.js";
