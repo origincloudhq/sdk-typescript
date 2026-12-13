@@ -500,6 +500,18 @@ export interface LaunchTemplateData {
    * returns it. Left empty, the instance gets none.
    */
   userData?: string;
+  /**
+   * The full name of a placement group of the instance's project to launch
+   * the instance into,
+   * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`,
+   * in the launch's zone: a launch in another zone is refused. With a
+   * `SPREAD_HOSTS` group, the instance is placed on a host that holds no
+   * other instance of the group, and the launch is refused with
+   * `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so
+   * a group holds at most as many running instances as the zone has hosts
+   * for the instance type. Empty for an instance in none.
+   */
+  placementGroup?: string;
 }
 
 /** A disk on the machine an instance runs on. */

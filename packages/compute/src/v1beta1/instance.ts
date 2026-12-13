@@ -445,6 +445,16 @@ export interface Instance {
    * instance has.
    */
   etag?: string;
+  /**
+   * The full name of the placement group the instance was launched into,
+   * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`:
+   * one of the instance's project, in the instance's zone. Empty for an
+   * instance in none. A `SPREAD_HOSTS` group's instances never share a host
+   * while they hold one: a launch that can't be placed on a host without
+   * another of the group's instances is refused with `RESOURCE_EXHAUSTED`,
+   * never placed anyway. Fixed at launch.
+   */
+  placementGroup?: string;
 }
 
 /** Where the instance is in its lifecycle. */
