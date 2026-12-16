@@ -5,10 +5,12 @@ import {
   type CallOptions,
   type Client,
   type Empty,
+  type Request,
   type Service,
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
@@ -36,19 +38,36 @@ export class FederatedCredentialClient {
 
   /**
    * Returns a federated credential, deleted or not. Needs
-   * `iam.service_account.list` on the organization.
+   * `iam.service_account.get` on the service account.
    */
   async getFederatedCredential(request: GetFederatedCredentialRequest, options?: CallOptions): Promise<FederatedCredential> {
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/federatedCredentials/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/federatedCredentials/*" },
+        { "name": "projects/*/serviceAccounts/*/federatedCredentials/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/federatedCredentials/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/federatedCredentials/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<FederatedCredential>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -56,19 +75,36 @@ export class FederatedCredentialClient {
   /**
    * Lists a service account's federated credentials, oldest first. Deleted
    * ones are listed only when `showDeleted` is set. Needs
-   * `iam.service_account.list` on the organization.
+   * `iam.service_account.get` on the service account.
    */
   async listFederatedCredentials(request: ListFederatedCredentialsRequest, options?: CallOptions): Promise<ListFederatedCredentialsResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/federatedCredentials`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/federatedCredentials`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ListFederatedCredentialsResponse>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}/federatedCredentials`,
-        query: query(request, ["parent"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -91,7 +127,7 @@ export class FederatedCredentialClient {
    * Creates a federated credential on an active `WORKLOAD` service
    * account. Anyone whose token matches it acts as the service account, so
    * creating one needs `iam.service_account.create` and
-   * `iam.service_account.act_as` on the organization: the right to act as
+   * `iam.service_account.act_as` on the service account: the right to act as
    * the account yourself. Refused with `INVALID_ARGUMENT` when a condition
    * contains `*`, or when no condition names an identity that never
    * changes: `repository_id` or `repository_owner_id` for GitHub Actions'
@@ -103,16 +139,34 @@ export class FederatedCredentialClient {
   async createFederatedCredential(request: CreateFederatedCredentialRequest, options?: CallOptions): Promise<FederatedCredential> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/federatedCredentials`,
+          body: request.federatedCredential,
+          query: query(request, ["parent", "federatedCredential"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/federatedCredentials`,
+          body: request.federatedCredential,
+          query: query(request, ["parent", "federatedCredential"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<FederatedCredential>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/federatedCredentials`,
-        body: request.federatedCredential,
-        query: query(request, ["parent", "federatedCredential"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -121,20 +175,37 @@ export class FederatedCredentialClient {
    * Deletes a federated credential: no token is exchanged for it from then
    * on, and an access token already exchanged for it is refused on its
    * next request. It stays readable as `DELETED`. Deleting a deleted one
-   * succeeds. Needs `iam.service_account.revoke` on the organization.
+   * succeeds. Needs `iam.service_account.revoke` on the service account.
    */
   async deleteFederatedCredential(request: DeleteFederatedCredentialRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/federatedCredentials/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/federatedCredentials/*" },
+        { "name": "projects/*/serviceAccounts/*/federatedCredentials/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/federatedCredentials/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/federatedCredentials/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<Empty>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -172,6 +243,7 @@ export interface FederatedCredential {
   /**
    * The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
    * service agent, or `//iam.origincloudapis.eu/services/{service}` for a
    * change the platform made itself.
@@ -206,7 +278,8 @@ export interface GetFederatedCredentialRequest {
 export interface ListFederatedCredentialsRequest {
   /**
    * The service account whose federated credentials to list,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**
@@ -232,7 +305,8 @@ export interface ListFederatedCredentialsResponse {
 export interface CreateFederatedCredentialRequest {
   /**
    * The `WORKLOAD` service account to create the federated credential on,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**

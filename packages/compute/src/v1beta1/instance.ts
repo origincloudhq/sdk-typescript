@@ -289,7 +289,7 @@ export class InstanceClient {
    * a script, `packages` and `runcmd`, only once per instance, at its first
    * boot. Needs `compute.instance.set_user_data` on the instance and, for
    * an instance that runs as a service account,
-   * `iam.service_account.act_as` on the organization as well: user data
+   * `iam.service_account.act_as` on the service account as well: user data
    * runs as root, which can use the account's credentials. The operation
    * is done once the change is recorded, and resolves to the instance,
    * which doesn't show its user data.
@@ -403,10 +403,12 @@ export interface Instance {
   interfaceAddresses?: InterfaceAddresses[];
   /**
    * The full name of the service account the instance runs as,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a
-   * `WORKLOAD` service account of the instance's organization that isn't
-   * deleted. Launching with one, or updating the instance to one, needs
-   * `iam.service_account.act_as` on the organization as well; an update
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+   * or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`:
+   * a `WORKLOAD` service account of the instance's organization, or of one
+   * of its projects, that isn't deleted. Launching with one, or updating
+   * the instance to one, needs `iam.service_account.act_as` on the service
+   * account as well; an update
    * that leaves it empty removes it, and a terminated instance's can't
    * change. Empty for an instance that runs as none.
    */

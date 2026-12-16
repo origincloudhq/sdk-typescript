@@ -34,6 +34,8 @@ from: install it next to them.
 | `@origincloud/kms` | `@origincloud/kms/v1beta1` | Grants: permission for one platform host to use one key for one operation and one encryption context, for at most an hour at a time |
 | `@origincloud/secretmanager` | `@origincloud/secretmanager/v1beta1` | Secrets: small confidential values, such as a database password, an API key or a TLS private key, kept encrypted and versioned by the platform and read by the people and workloads you allow |
 | `@origincloud/objectstorage` | `@origincloud/objectstorage/v1beta1` | Buckets: the containers of S3-compatible object storage, which S3 clients address by the bucket's name alone |
+| `@origincloud/kubernetes` | `@origincloud/kubernetes/v1beta1` | Managed Kubernetes: clusters whose control plane Origin runs and keeps highly available, with worker nodes of your own |
+| | `@origincloud/kubernetes/longrunning/v1beta1` | Kubernetes operations, for resuming one by name |
 
 The packages are ES modules with type declarations, depend on nothing but
 each other, and send their requests with the platform's `fetch`. They need

@@ -14,8 +14,9 @@ import {
 /**
  * Calls ObjectStorageService.
  *
- * Buckets: creating, reading, listing and deleting them, and switching
- * whether they accept HMAC keys and whether their objects are public.
+ * Buckets: creating, reading, listing and deleting them, switching
+ * whether they accept HMAC keys and whether their objects are public, and
+ * configuring their static website.
  */
 export class ObjectStorageClient {
   /**
@@ -194,6 +195,45 @@ export class ObjectStorageClient {
       options,
     );
   }
+
+  /**
+   * Sets or removes a bucket's static website, and returns the bucket. The
+   * site is served at the bucket's `websiteUri`,
+   * `https://{bucket}.website.{region}.origincloud.zone/`. An unset or
+   * empty `website` removes the site; removing it from a bucket that has
+   * none succeeds and changes nothing, as does setting the configuration
+   * the bucket has already.
+   *
+   * A website is served only while the bucket is `PUBLIC_READ`: setting
+   * one on a `PRIVATE` bucket is refused with `FAILED_PRECONDITION`, "make
+   * the bucket public first". Making a website bucket `PRIVATE` later is
+   * allowed: the site stops being served, and its configuration is kept, so
+   * making the bucket public again serves it again. A bucket whose name has
+   * a dot can't have a website, because the website host's certificate
+   * covers one label: `FAILED_PRECONDITION`. A bucket the platform blocked
+   * for abuse (`blocked`) can have its website removed, but not set:
+   * `FAILED_PRECONDITION`. A bucket that doesn't exist, or was deleted, is
+   * refused with `NOT_FOUND`. Needs `objectstorage.bucket.set_website` on
+   * the bucket, a permission of its own.
+   *
+   * S3's `PutBucketWebsite` and `GetBucketWebsite` aren't supported on the
+   * S3 endpoint; this method is the only way to configure a website.
+   */
+  async setBucketWebsite(request: SetBucketWebsiteRequest, options?: CallOptions): Promise<Bucket> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<Bucket>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:setWebsite`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+  }
 }
 
 /**
@@ -264,6 +304,30 @@ export interface Bucket {
    * bucket is then readable by anyone who knows or guesses its key.
    */
   publicAccess?: Bucket_PublicAccess;
+  /**
+   * The bucket's static website; unset when it has none. Changed only by
+   * SetBucketWebsite. The site is served only while `publicAccess` is
+   * `PUBLIC_READ`: a website bucket made `PRIVATE` keeps its configuration,
+   * and its site stops being served until it is made public again.
+   */
+  website?: Bucket_Website;
+  /**
+   * The URL of the bucket's static website,
+   * `https://{bucket}.website.{region}.origincloud.zone/`; set exactly when
+   * `website` is. The site is served there only while the bucket is
+   * `PUBLIC_READ`.
+   */
+  websiteUri?: string;
+  /**
+   * Whether the bucket serves requests yet. Independent of `blocked`: a
+   * blocked bucket is refused whatever its state.
+   */
+  state?: Bucket_State;
+  /**
+   * Why the bucket is `FAILED`, and what fixes it; empty in any other
+   * state.
+   */
+  stateReason?: string;
 }
 
 /** Whether a bucket accepts requests signed with an HMAC key. */
@@ -305,6 +369,50 @@ export const Bucket_PublicAccess = {
 
 /** Whether anyone may read a bucket's objects without a credential. */
 export type Bucket_PublicAccess = (typeof Bucket_PublicAccess)[keyof typeof Bucket_PublicAccess];
+
+/** Whether a bucket serves requests yet. */
+export const Bucket_State = {
+  /** Not set. */
+  STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
+  /**
+   * The bucket's encryption key or storage is still being set up, usually
+   * for a few seconds after CreateBucket. Every S3 request on it is
+   * answered `503 ServiceUnavailable` with `Retry-After`; retry it.
+   */
+  CREATING: "CREATING",
+  /** The bucket serves S3 requests. */
+  ACTIVE: "ACTIVE",
+  /**
+   * Setting up the bucket's encryption key or storage was refused;
+   * `stateReason` says why and what to do. The platform keeps trying, and
+   * the bucket becomes `ACTIVE` by itself once the cause is fixed. Every S3
+   * request on it is answered `409 InvalidBucketState`, which retrying
+   * doesn't change.
+   */
+  FAILED: "FAILED",
+} as const;
+
+/** Whether a bucket serves requests yet. */
+export type Bucket_State = (typeof Bucket_State)[keyof typeof Bucket_State];
+
+/**
+ * A bucket's static website: which object answers a path ending in `/`,
+ * and which answers a key that doesn't exist.
+ */
+export interface Bucket_Website {
+  /**
+   * The object name suffix served for `/` and for every path ending in
+   * `/`: `/docs/` serves the object `docs/{index_document}`. `index.html`
+   * when not given. A single name: not empty, no `/`, at most 1024 bytes.
+   */
+  indexDocument?: string;
+  /**
+   * The key of the object served, with status 404, for a key that doesn't
+   * exist, such as `404.html`. Unset, a missing key is a plain 404. An
+   * object key with no `.` or `..` segment, at most 1024 bytes.
+   */
+  errorDocument?: string;
+}
 
 /** The request for GetBucket. */
 export interface GetBucketRequest {
@@ -426,6 +534,22 @@ export interface SetBucketPublicAccessRequest {
   /**
    * A UUID; a repeat with the same id within a day returns the bucket as
    * the first request left it instead of switching it again.
+   */
+  requestId?: string;
+}
+
+/** The request for SetBucketWebsite. */
+export interface SetBucketWebsiteRequest {
+  /** The bucket whose website to set or remove. */
+  name?: string;
+  /**
+   * The website to serve from the bucket. Unset, or with neither field
+   * set, removes the bucket's website.
+   */
+  website?: Bucket_Website;
+  /**
+   * A UUID; a repeat with the same id within a day returns the bucket as
+   * the first request left it instead of setting the website again.
    */
   requestId?: string;
 }

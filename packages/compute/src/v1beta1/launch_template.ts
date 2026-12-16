@@ -457,10 +457,12 @@ export interface LaunchTemplateData {
   bootVolume?: LaunchTemplateBootVolume;
   /**
    * The full name of the service account the instance runs as,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a
-   * `WORKLOAD` service account of the project's organization that isn't
-   * deleted. Launching with one needs `iam.service_account.act_as` on the
-   * organization as well. Empty for an instance that runs as none.
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+   * or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`:
+   * a `WORKLOAD` service account of the project's organization, or of one
+   * of its projects, that isn't deleted. Launching with one needs
+   * `iam.service_account.act_as` on the service account as well. Empty for
+   * an instance that runs as none.
    */
   serviceAccount?: string;
   /**

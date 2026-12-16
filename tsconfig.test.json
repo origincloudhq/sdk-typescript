@@ -21,6 +21,7 @@
     { "path": "packages/sts" },
     { "path": "packages/kms" },
     { "path": "packages/secretmanager" },
-    { "path": "packages/objectstorage" }
+    { "path": "packages/objectstorage" },
+    { "path": "packages/kubernetes" }
   ]
 }

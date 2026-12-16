@@ -5,10 +5,12 @@ import {
   type CallOptions,
   type Client,
   type Empty,
+  type Request,
   type Service,
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
@@ -39,19 +41,36 @@ export class ServiceAccountKeyClient {
   /**
    * Returns a service account key's public metadata, deleted or not; never
    * its private key. Needs `iam.service_account_key.get` on the
-   * organization.
+   * service account.
    */
   async getServiceAccountKey(request: GetServiceAccountKeyRequest, options?: CallOptions): Promise<ServiceAccountKey> {
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/keys/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/keys/*" },
+        { "name": "projects/*/serviceAccounts/*/keys/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/keys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/keys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ServiceAccountKey>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -60,19 +79,36 @@ export class ServiceAccountKeyClient {
    * Lists a service account's keys, oldest first, by their public
    * metadata; never a private key. Deleted ones are listed only when
    * `showDeleted` is set. Needs `iam.service_account_key.list` on the
-   * organization.
+   * service account.
    */
   async listServiceAccountKeys(request: ListServiceAccountKeysRequest, options?: CallOptions): Promise<ListServiceAccountKeysResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/keys`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/keys`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ListServiceAccountKeysResponse>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}/keys`,
-        query: query(request, ["parent"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -96,7 +132,7 @@ export class ServiceAccountKeyClient {
    * returns its private key in `credentialsFile`, in this response only:
    * store it now. Whoever holds the file acts as the service account, so
    * creating a key needs `iam.service_account_key.create` and
-   * `iam.service_account.act_as` on the organization. A service account has
+   * `iam.service_account.act_as` on the service account. A service account has
    * at most 10 keys that aren't deleted; an 11th is refused with
    * `CONFLICT`. A `WORKLOAD` service account never has a key: it is refused
    * with `INVALID_ARGUMENT`.
@@ -104,16 +140,34 @@ export class ServiceAccountKeyClient {
   async createServiceAccountKey(request: CreateServiceAccountKeyRequest, options?: CallOptions): Promise<ServiceAccountKey> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/keys`,
+          body: request.serviceAccountKey,
+          query: query(request, ["parent", "serviceAccountKey"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/keys`,
+          body: request.serviceAccountKey,
+          query: query(request, ["parent", "serviceAccountKey"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ServiceAccountKey>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/keys`,
-        body: request.serviceAccountKey,
-        query: query(request, ["parent", "serviceAccountKey"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -122,20 +176,37 @@ export class ServiceAccountKeyClient {
    * Deletes a service account key: no assertion signed with it is
    * exchanged from then on. It stays readable as `DELETED`. Deleting a
    * deleted one succeeds. Needs `iam.service_account_key.delete` on the
-   * organization.
+   * service account.
    */
   async deleteServiceAccountKey(request: DeleteServiceAccountKeyRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/keys/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/keys/*" },
+        { "name": "projects/*/serviceAccounts/*/keys/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/keys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/keys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<Empty>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -155,6 +226,7 @@ export interface ServiceAccountKey {
   /**
    * The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
    * service agent, or `//iam.origincloudapis.eu/services/{service}` for a
    * change the platform made itself.
@@ -215,7 +287,8 @@ export interface GetServiceAccountKeyRequest {
 export interface ListServiceAccountKeysRequest {
   /**
    * The service account whose keys to list,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**
@@ -241,7 +314,8 @@ export interface ListServiceAccountKeysResponse {
 export interface CreateServiceAccountKeyRequest {
   /**
    * The `EXTERNAL` service account to create the key for,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**

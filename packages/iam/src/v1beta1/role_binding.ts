@@ -5,23 +5,31 @@ import {
   type CallOptions,
   type Client,
   type Empty,
+  type Request,
   type Service,
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
  * Calls RoleBindingService.
  *
  * Role bindings: each grants one role to one member, in a whole
- * organization, in one of its projects or on one of its service accounts.
- * A binding on an organization or a project can be limited further, to a
- * list of resources within it. A member's access is the union
- * of its bindings. Each binding is managed on its own, so creating,
- * updating or deleting one never touches another, whoever made it. Of a
- * binding, only `resources` can change; its member, role and scope never
- * do.
+ * organization or in one of its projects. A binding belongs to the place
+ * it grants on, and its name says which:
+ * `organizations/{organization}/roleBindings/{role_binding}` grants on the
+ * organization and every project in it,
+ * `projects/{project}/roleBindings/{role_binding}` on that project alone.
+ * Every call on a binding is checked on that parent, so a member granted
+ * `iam.role.assign` in one project can manage that project's bindings, and
+ * no other. A binding can be limited further, to a list of resources
+ * within its organization or project, such as one of its service
+ * accounts. A member's access is the union of its bindings. Each binding
+ * is managed on its own, so creating, updating or deleting one never
+ * touches another, whoever made it. Of a binding, only `resources` can
+ * change; its member, role and parent never do.
  *
  * A binding's `resources` lists the full names of the resources it grants
  * its role on, such as one secret of a project. A binding with `resources`
@@ -49,21 +57,25 @@ import {
  *   compute makes no new grants on the organization's keys.
  *
  * A user known only by an email address can be granted a role as
- * `user:{email}`. If one enabled account has verified the address, the
- * binding is made to that account and names it by its full name, as if
- * it had been named so. If none has, the binding is pending, and the
- * platform sends the address an invitation email. `UserService.LookupUser`
- * answers the account's name without granting anything.
+ * `user:{email}`. Under an organization, if one enabled account has
+ * verified the address, the binding is made to that account and names it
+ * by its full name, as if it had been named so. If none has, the binding
+ * is pending, and the platform sends the address an invitation email.
+ * Under a project, the binding is always pending and the address is
+ * always sent an invitation, whether or not an account has verified it,
+ * so the answer doesn't tell which. `UserService.LookupUser` answers the
+ * account's name without granting anything.
  *
  * A binding is `ACTIVE` or `PENDING`. A pending binding is an invitation:
- * a role granted to an email address that has no account yet. An address
- * holds at most one pending binding of a role in an organization. It grants
- * nothing and counts toward no permission check. When someone signs up
- * with that address and verifies it, the binding becomes active under the
- * same name, and its member becomes the new user. It is activated only
- * while whoever created it still holds every permission of the role in
- * the organization; otherwise it is dropped. A pending binding is always
- * on the whole organization.
+ * a role granted to an email address, on the whole organization or the
+ * whole project it is under. An address holds at most one pending binding
+ * of a role under one parent. It grants nothing and counts toward no
+ * permission check. When an account that verified the address signs in,
+ * or calls `UserService.ActivatePendingRoleBindings`, the binding becomes
+ * active under the same name, and its member becomes that user. It is
+ * activated only while whoever created it still holds every permission of
+ * the role under its parent; otherwise it is dropped. Deleting a project
+ * removes the pending bindings under it.
  */
 export class RoleBindingClient {
   /**
@@ -77,42 +89,87 @@ export class RoleBindingClient {
     this.service = client.service("iam", false);
   }
 
-  /** Returns a role binding. Needs `iam.member.list` on the organization. */
+  /**
+   * Returns a role binding. Needs `iam.member.list` on its parent, the
+   * organization or the project.
+   */
   async getRoleBinding(request: GetRoleBindingRequest, options?: CallOptions): Promise<RoleBinding> {
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/roleBindings/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/roleBindings/*" },
+        { "name": "projects/*/roleBindings/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/roleBindings/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/roleBindings/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<RoleBinding>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
 
   /**
-   * Lists an organization's role bindings, active and pending, oldest
-   * first, optionally only a member's, a project's or a service account's,
-   * or only those that apply to one resource.
-   * Needs
-   * `iam.member.list` on the organization. With the parent
-   * `organizations/-` it lists the caller's own active bindings in every
-   * organization and needs no permission; `member` must be empty there.
+   * Lists role bindings, oldest first, optionally only a member's, or only
+   * those that apply to one resource.
+   *
+   * With an organization as the parent, lists every binding in it, active
+   * and pending: the organization's own and those of each of its projects.
+   * That list can be limited to one project's with `project`. Needs
+   * `iam.member.list` on the organization.
+   *
+   * With a project as the parent, lists that project's bindings alone,
+   * never the organization's, though those apply in the project too.
+   * Needs `iam.member.list` on the project; `project` must be empty.
+   *
+   * With the parent `organizations/-`, lists the caller's own active
+   * bindings in every organization and needs no permission; `member` must
+   * be empty there.
    */
   async listRoleBindings(request: ListRoleBindingsRequest, options?: CallOptions): Promise<ListRoleBindingsResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
-    const p0 = pathValue("parent", n0, "organizations/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*" },
+        { "parent": "projects/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*")}/roleBindings`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*")}/roleBindings`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ListRoleBindingsResponse>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}/roleBindings`,
-        query: query(request, ["parent"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -132,64 +189,87 @@ export class RoleBindingClient {
   }
 
   /**
-   * Grants a role to a member. Needs `iam.role.assign` on the
-   * organization, for a project binding as well, and every permission of
-   * the role at the binding's scope: a permission held on the organization
-   * counts for any scope, one held on a project only for that project. A
+   * Grants a role to a member, on the parent: the organization, or one of
+   * its projects. Needs `iam.role.assign` on the parent, and every
+   * permission of the role there: a permission held on the organization
+   * counts for any parent, one held on a project only for that project. A
    * binding with `resources` needs every permission of the role on each
    * resource it lists: a permission held on the resource's scope counts,
    * and so does one held through a binding that lists the resource.
    * Refused with `NOT_FOUND` when `member` names a user without an enabled
-   * account or a service account of another organization, and when
-   * `serviceAccount` names an account the organization doesn't have.
-   * Refused with `CONFLICT` when the member already holds the role at that
-   * scope with the same `resources`, and, for now, also with other
-   * `resources`: a member holds a role at one scope in one binding. Refused
+   * account or a service account of another organization.
+   * Refused with `CONFLICT` when the member already holds the role under
+   * that parent with the same `resources`; a binding with other `resources`
+   * stands beside it. Refused
    * with `BAD_REQUEST`, naming the entry, when an entry of `resources` isn't
    * a full name, is a resource of a kind that can't be listed, is outside
-   * the binding's organization or project, or is listed twice; when
-   * `resources` has more than 100 entries, is set together with
-   * `serviceAccount`, or lists a kind of resource none of the role's
-   * permissions applies to. Refused with `BAD_REQUEST` when the member is a
-   * deleted service
-   * account, names no service agent the platform has, or is a service
-   * agent and the role isn't one its service needs; when both `project`
-   * and `serviceAccount` are set; when `serviceAccount` names a deleted
-   * account; and when the role has a permission that doesn't act on one
-   * service account, which only `roles/iam.service-account-token-creator`
-   * has none of.
+   * the parent, or is listed twice; when
+   * `resources` has more than 100 entries, or lists a kind of resource
+   * none of the role's permissions applies to. Refused with `BAD_REQUEST`
+   * when the member is a deleted service account, names no service agent
+   * the platform has, or is a service agent and the role isn't one its
+   * service needs. To let a member get an access token for one service
+   * account, bind `roles/iam.service-account-token-creator` with
+   * `resources` listing that account.
    *
-   * With `member` set to `user:{email}`, the account that verified the
-   * address is bound, as above. If no enabled account has verified it, the
-   * binding is created `PENDING`, organization-wide, and an invitation
-   * email is sent to the address. That also needs `iam.member.create` on
-   * the organization, and is refused with `BAD_REQUEST` when `project`,
-   * `serviceAccount` or `resources` is set and with `CONFLICT` when the address already holds a pending
-   * binding of the role in the organization. An address more than one
-   * account has verified is refused with `CONFLICT`. Repeated under its
-   * `requestId`, the call answers with the binding it created, pending or
-   * since activated.
+   * With `member` set to `user:{email}` under an organization, the account
+   * that verified the address is bound, as above. If no enabled account has
+   * verified it, the binding is created `PENDING` and an invitation email
+   * is sent to the address. That also needs `iam.member.create` on the
+   * organization, and is refused with `BAD_REQUEST` when `resources` is
+   * set. An address more than one account has verified is refused with
+   * `CONFLICT`.
+   *
+   * With `member` set to `user:{email}` under a project, the binding is
+   * always created `PENDING` and an invitation email is sent to the
+   * address, whether or not an account has verified it. That needs
+   * `iam.member.create` on the project as well, checked before the address
+   * is looked up, and is refused with `BAD_REQUEST` when `resources` is
+   * set.
+   *
+   * A pending binding is refused with `CONFLICT` when the address already
+   * holds a pending binding of the role under the same parent. Repeated
+   * under its `requestId`, the call answers with the binding it created,
+   * pending or since activated.
    */
   async createRoleBinding(request: CreateRoleBindingRequest, options?: CallOptions): Promise<RoleBinding> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
-    const p0 = pathValue("parent", n0, "organizations/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*" },
+        { "parent": "projects/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*")}/roleBindings`,
+          body: request.roleBinding,
+          query: query(request, ["parent", "roleBinding"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*")}/roleBindings`,
+          body: request.roleBinding,
+          query: query(request, ["parent", "roleBinding"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<RoleBinding>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/roleBindings`,
-        body: request.roleBinding,
-        query: query(request, ["parent", "roleBinding"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
 
   /**
-   * Removes a role binding. Needs `iam.role.revoke` on the organization
-   * and every permission of the role at the binding's scope, as
+   * Removes a role binding. Needs `iam.role.revoke` on its parent and
+   * every permission of the role there, as
    * CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
    * when it is the organization's last organization-wide binding of
    * `roles/owner`: bind another owner first. Deleting a pending binding
@@ -199,15 +279,32 @@ export class RoleBindingClient {
   async deleteRoleBinding(request: DeleteRoleBindingRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/roleBindings/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/roleBindings/*" },
+        { "name": "projects/*/roleBindings/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/roleBindings/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/roleBindings/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<Empty>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -218,19 +315,22 @@ export class RoleBindingClient {
    * other field of a binding can change. The new list replaces the old one
    * at once: the member keeps the role on every entry in both throughout,
    * gains it on the entries added and loses it on those removed. An empty
-   * list widens the binding to its whole scope. The new list is checked as
+   * list widens the binding to its whole parent. The new list is checked as
    * on CreateRoleBinding, and refused with `BAD_REQUEST` for the same
    * entries.
    *
-   * Needs `iam.role.assign` on the organization, and every permission of
-   * the role on each resource of the new list and of the old one, as
+   * Needs `iam.role.assign` on the binding's parent, and every permission
+   * of the role on each resource of the new list and of the old one, as
    * CreateRoleBinding and DeleteRoleBinding need: a permission held on the
-   * binding's scope counts, and so does one held through a binding that
-   * lists the resource; for a binding on its whole scope, only one held on
-   * that scope counts. Refused with `NOT_FOUND` when the organization has no
-   * such binding, and with `BAD_REQUEST` when `updateMask` is empty or names
+   * parent counts, and so does one held through a binding that lists the
+   * resource; for a binding on its whole parent, only one held there
+   * counts. Refused with `NOT_FOUND` when the parent has no such binding,
+   * and with `BAD_REQUEST` when `updateMask` is empty or names
    * another field, and for a pending binding, which is on the whole
-   * organization until it is active. Recorded in the audit log, naming the
+   * organization until it is active. Refused with `CONFLICT`, naming it,
+   * when another binding of the role to the member under the same parent
+   * already has the new list, or, for an empty list, is on the whole
+   * parent. Recorded in the audit log, naming the
    * entries added and removed, unless the list stayed the same. Repeated
    * under its `requestId`, the call answers with the binding as it is now
    * and changes nothing.
@@ -238,31 +338,51 @@ export class RoleBindingClient {
   async updateRoleBinding(request: UpdateRoleBindingRequest, options?: CallOptions): Promise<RoleBinding> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("roleBinding.name", request.roleBinding?.name, ["iam"]);
-    const p0 = pathValue("roleBinding.name", n0, "organizations/*/roleBindings/*");
     if (n0 !== (request.roleBinding?.name ?? "")) request = { ...request, roleBinding: { ...request.roleBinding, name: n0 } };
+    let binding: Request;
+    switch (
+      selectBinding({ "roleBinding.name": n0 }, [
+        { "roleBinding.name": "organizations/*/roleBindings/*" },
+        { "roleBinding.name": "projects/*/roleBindings/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "PATCH",
+          path: `/v1beta1/${pathValue("roleBinding.name", n0, "organizations/*/roleBindings/*")}`,
+          body: request.roleBinding,
+          query: query(request, ["roleBinding.name", "roleBinding"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "PATCH",
+          path: `/v1beta1/${pathValue("roleBinding.name", n0, "projects/*/roleBindings/*")}`,
+          body: request.roleBinding,
+          query: query(request, ["roleBinding.name", "roleBinding"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<RoleBinding>(
-      {
-        method: "PATCH",
-        path: `/v1beta1/${p0}`,
-        body: request.roleBinding,
-        query: query(request, ["roleBinding.name", "roleBinding"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
 }
 
 /**
- * One role granted to one member, organization-wide, in one project or on
- * one service account, optionally only on a list of resources there. Only
+ * One role granted to one member, on its parent: an organization, or one
+ * of its projects. Optionally only on a list of resources there. Only
  * its list of resources can be changed, with UpdateRoleBinding; to change
  * anything else, delete the binding and create another.
  */
 export interface RoleBinding {
   /**
-   * The binding's resource name. A pending binding keeps its name when it
-   * becomes active.
+   * The binding's resource name, under the place it grants on:
+   * `organizations/{organization}/roleBindings/{role_binding}` or
+   * `projects/{project}/roleBindings/{role_binding}`. A pending binding
+   * keeps its name when it becomes active.
    */
   name?: string;
   /**
@@ -287,26 +407,6 @@ export interface RoleBinding {
    */
   role?: string;
   /**
-   * The full name of the project the binding is limited to, one of the
-   * organization's: `//resourcemanager.origincloudapis.eu/projects/{project}`.
-   * Empty for a binding on the whole organization, which covers every
-   * project in it, and for a binding on one service account.
-   */
-  project?: string;
-  /**
-   * The full name of the service account the binding is limited to, one of
-   * the organization's active accounts:
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
-   * Such a binding grants its role on that account alone, and nothing on
-   * the organization or its projects. Only a role whose every permission
-   * acts on one service account can be bound so:
-   * `roles/iam.service-account-token-creator`, which lets the member get an
-   * access token for that account and no other. Empty for a binding on the
-   * whole organization or a project; never set together with `project`.
-   * The binding is removed when the account is deleted.
-   */
-  serviceAccount?: string;
-  /**
    * The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
@@ -323,12 +423,10 @@ export interface RoleBinding {
    * organization or project, such as
    * `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`,
    * in name order; at most 100. The binding grants its role on these
-   * resources alone, and nothing on the rest of its scope or on the
+   * resources alone, and nothing on the rest of its parent or on the
    * organization or the project itself. Empty for a binding on its whole
-   * scope. Each entry must be a resource of the binding's organization, in
-   * the binding's project if `project` is set, of a kind that can be
-   * listed. Never set together with `serviceAccount`, nor on a pending
-   * binding. A resource deleted after the binding was created stays listed,
+   * parent. Each entry must be a resource in the binding's parent, of a
+   * kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed,
    * and the binding covers a resource created later under the same name.
    * The one field UpdateRoleBinding changes.
    */
@@ -342,8 +440,8 @@ export const RoleBinding_State = {
   /** The member holds the role. */
   ACTIVE: "ACTIVE",
   /**
-   * An invitation to an email address with no account yet: it grants
-   * nothing until someone signs up with the address and verifies it.
+   * An invitation to an email address: it grants nothing until an
+   * account that verified the address accepts it.
    */
   PENDING: "PENDING",
 } as const;
@@ -360,9 +458,10 @@ export interface GetRoleBindingRequest {
 /** The request for ListRoleBindings. */
 export interface ListRoleBindingsRequest {
   /**
-   * The organization whose bindings to list, `organizations/{organization}`,
-   * or `organizations/-` for the caller's own bindings in every
-   * organization.
+   * Whose bindings to list: an organization's, its projects' included,
+   * `organizations/{organization}`; one project's,
+   * `projects/{project}`; or `organizations/-` for the caller's own
+   * bindings in every organization.
    */
   parent?: string;
   /**
@@ -372,9 +471,10 @@ export interface ListRoleBindingsRequest {
    */
   member?: string;
   /**
-   * Only the bindings limited to this project, by its full name,
+   * Only the bindings under this project, by its full name,
    * `//resourcemanager.origincloudapis.eu/projects/{project}`. Every
-   * binding, organization-wide or not, when empty.
+   * binding, the organization's and its projects', when empty. Must be
+   * empty when the parent is a project.
    */
   project?: string;
   /**
@@ -385,24 +485,16 @@ export interface ListRoleBindingsRequest {
   /** A previous response's `nextPageToken`, for the page after it. */
   pageToken?: string;
   /**
-   * Only the bindings limited to this service account, by its full name,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
-   * Every binding, whatever its scope, when empty. Can't be set together
-   * with `project`: no binding is limited to both.
-   */
-  serviceAccount?: string;
-  /**
    * Only the active bindings that apply to this resource, by its full
    * name, such as
    * `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`:
    * those that list it in `resources`, and those with `resources` empty on
    * the organization or on the resource's project, which cover it as a
-   * whole. A binding on a service account applies to no resource here, and
-   * a pending binding to none until it is active. Every binding when empty.
+   * whole. A pending binding applies to none until it is active. Every binding when empty.
    * Combines with the other filters. Refused with `BAD_REQUEST` when it
    * isn't a full name or names a kind of resource a binding can't list:
    * only the bindings on its organization or project apply to such a
-   * resource, which the `project` filter, or none, lists.
+   * resource, which the project's list, or the organization's, holds.
    */
   resource?: string;
 }
@@ -418,13 +510,14 @@ export interface ListRoleBindingsResponse {
 /** The request for CreateRoleBinding. */
 export interface CreateRoleBindingRequest {
   /**
-   * The organization to create the binding in,
-   * `organizations/{organization}`.
+   * Where the binding grants: an organization,
+   * `organizations/{organization}`, or one of its projects,
+   * `projects/{project}`.
    */
   parent?: string;
   /**
-   * The binding to create: its member and role, and optionally its
-   * project or its service account.
+   * The binding to create: its member and role, and optionally its list
+   * of resources.
    */
   roleBinding?: RoleBinding;
   /**

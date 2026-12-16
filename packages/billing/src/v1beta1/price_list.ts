@@ -68,7 +68,7 @@ export interface PriceList {
    * `kms_request`, `network_vpn_data_processed`, `network_vpn_connection`,
    * `networkLoadBalancer`, `healthCheck`, `objectstorage_storage`,
    * `objectstorage_request_write`, `objectstorage_request_read`,
-   * `objectstorage_egress`.
+   * `objectstorage_egress`, `kubernetes_cluster`.
    */
   families?: PriceFamily[];
 }
