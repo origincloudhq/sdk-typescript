@@ -343,14 +343,16 @@ export interface Instance {
   imageFamily?: string;
   /**
    * The full name of the key pair whose public key is installed for
-   * `loginUser`, in the instance's project.
+   * `loginUser`, in the instance's project. Empty when the instance was
+   * launched without one: its login user is still created, with no SSH key
+   * installed, so nobody can log in to it over SSH.
    */
   keyPair?: string;
   /**
    * The account to log in as: a user created at first boot that holds the
-   * key pair. A POSIX user name of at most 32 lowercase letters, digits,
-   * underscores and hyphens, starting with a letter or an underscore, and
-   * not `root`. The image's `defaultUser` when left empty.
+   * key pair, when there is one. A POSIX user name of at most 32 lowercase
+   * letters, digits, underscores and hyphens, starting with a letter or an
+   * underscore, and not `root`. The image's `defaultUser` when left empty.
    */
   loginUser?: string;
   /**
