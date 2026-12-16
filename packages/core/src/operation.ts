@@ -1,5 +1,11 @@
 import { errorFromStatus } from "./errors.js";
-import { type CallOptions, type Service, pathValue } from "./transport.js";
+import { type CallOptions, type Service, matches, pathValue } from "./transport.js";
+
+/**
+ * The forms of an operation's name: a zonal service's operations are named
+ * in their zone, a regional service's, such as Kubernetes', in their region.
+ */
+const OPERATION_PATTERNS = ["projects/*/zones/*/operations/*", "projects/*/regions/*/operations/*"] as const;
 
 /** A `google.protobuf.Any` in its JSON form: the message's fields and its type. */
 export interface Any {
@@ -20,7 +26,10 @@ export interface Status {
 
 /** A `google.longrunning.Operation` in its JSON form. */
 export interface LongrunningOperation {
-  /** The operation's resource name, `projects/{project}/zones/{zone}/operations/{operation}`. */
+  /**
+   * The operation's resource name, `projects/{project}/zones/{zone}/operations/{operation}`,
+   * or `projects/{project}/regions/{region}/operations/{operation}` for a regional service's.
+   */
   name?: string;
   /** What the operation is about. */
   metadata?: Any;
@@ -111,7 +120,7 @@ export class Operation<T, M = unknown> {
    */
   async wait(options: CallOptions = {}): Promise<T> {
     while (!this.done) {
-      const path = pathValue("operation name", this.op.name, "projects/*/zones/*/operations/*");
+      const path = operationPath(this.op.name);
       this.op = await this.service.call<LongrunningOperation>(
         { method: "POST", path: `/v1beta1/${path}:wait`, body: { timeout: MAX_WAIT_PER_CALL }, idempotent: true },
         options,
@@ -140,4 +149,18 @@ export class Operation<T, M = unknown> {
     }
     return unpack(response, this.resultType) as T;
   }
+}
+
+/**
+ * `name`, an operation's relative name, as the path segments of a request,
+ * checking it has one of the {@link OPERATION_PATTERNS}.
+ */
+function operationPath(name: string | undefined): string {
+  const pattern = OPERATION_PATTERNS.find((p) => matches(name ?? "", p));
+  if (!pattern) {
+    throw new Error(
+      `origincloud: operation name must have one of the forms ${OPERATION_PATTERNS.join(", ")}, got ${JSON.stringify(name ?? "")}`,
+    );
+  }
+  return pathValue("operation name", name, pattern);
 }

@@ -124,7 +124,42 @@ test("the result of an operation that isn't done, or of another type", async () 
   assert.throws(() => new Operation<Volume>(svc, other, volumeType).result(), /want type.googleapis.com\/origincloud/);
 });
 
-test("a malformed operation name is refused before waiting", async () => {
+test("a zonal or a regional operation is waited on at its own name", async () => {
+  // A zonal service's operations are named in their zone, a regional
+  // service's, such as Kubernetes', in their region.
+  for (const opName of [name, "projects/p/regions/eu-central1/operations/op-1"]) {
+    const paths: string[] = [];
+    const svc = await service((req, res) => {
+      assert.equal(req.method, "POST");
+      paths.push(req.path);
+      json(res, { name: opName, done: true, response: { "@type": `type.googleapis.com/${volumeType}`, name: "v" } });
+    });
+    assert.deepEqual(await new Operation<Volume>(svc, { name: opName }, volumeType).wait(), { name: "v" });
+    assert.deepEqual(paths, [`/v1beta1/${opName}:wait`]);
+  }
+});
+
+test("an operation name of neither form is refused before waiting", async () => {
   const svc = await service(() => assert.fail("not sent"));
-  await assert.rejects(new Operation<Volume>(svc, { name: "op-1" }, volumeType).wait(), /operation name must have the form/);
+  for (const opName of [
+    "op-1",
+    "operations/op-1",
+    "projects/p/operations/op-1",
+    "projects/p/zones/z/operations/..",
+    "projects/p/regions/r/volumes/v",
+  ]) {
+    await assert.rejects(
+      new Operation<Volume>(svc, { name: opName }, volumeType).wait(),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.equal(
+          err.message,
+          "origincloud: operation name must have one of the forms " +
+            `projects/*/zones/*/operations/*, projects/*/regions/*/operations/*, got ${JSON.stringify(opName)}`,
+        );
+        return true;
+      },
+      opName,
+    );
+  }
 });

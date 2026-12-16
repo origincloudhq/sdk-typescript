@@ -176,13 +176,23 @@ export interface LegalAcceptance {
 export const LegalAcceptance_Method = {
   /** Not used. */
   METHOD_UNSPECIFIED: "METHOD_UNSPECIFIED",
-  /** When the organization or the billing account was created. */
+  /**
+   * The account's first acceptance of a document, by an account created
+   * on or after the day the document's first version took effect, through
+   * either endpoint that accepts; and every acceptance made while creating
+   * the billing account.
+   */
   SIGNUP: "SIGNUP",
-  /** A changed version of a document the account had accepted before. */
+  /**
+   * A version of a document the account had accepted another version of
+   * before.
+   */
   CHANGE: "CHANGE",
   /**
-   * The first version of a document, by an account that existed before
-   * the document was published.
+   * The account's first acceptance of a document, by an account created
+   * before the day the document's first version took effect: it existed
+   * before the document did. The first version decides, not the one
+   * accepted.
    */
   MIGRATION: "MIGRATION",
 } as const;

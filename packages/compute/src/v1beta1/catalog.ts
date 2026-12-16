@@ -173,6 +173,12 @@ export interface ImageFamily {
    * launched from a family no longer offered are unaffected.
    */
   available?: boolean;
+  /**
+   * Whether the family is offered for picking. A family that isn't listed
+   * is made for one purpose, such as the nodes of a Kubernetes cluster, and
+   * still launches by name.
+   */
+  listed?: boolean;
 }
 
 /** The request for GetInstanceType. */
@@ -207,6 +213,9 @@ export interface ListImageFamiliesRequest {}
 
 /** The response for ListImageFamilies. */
 export interface ListImageFamiliesResponse {
-  /** Every image family, by name. */
+  /**
+   * Every image family, those not listed included, in the order the
+   * platform offers them.
+   */
   imageFamilies?: ImageFamily[];
 }

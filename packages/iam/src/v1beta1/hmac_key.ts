@@ -5,10 +5,12 @@ import {
   type CallOptions,
   type Client,
   type Empty,
+  type Request,
   type Service,
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
@@ -44,9 +46,9 @@ import {
  *
  * Keys are managed with `iam.hmac_key.get`, `iam.hmac_key.list`,
  * `iam.hmac_key.create`, `iam.hmac_key.rotate` and `iam.hmac_key.delete` on
- * the service account's organization. Creating or rotating one hands out
- * the account's identity, so it needs `iam.service_account.act_as` on the
- * organization as well.
+ * the service account: a role binding on its project or its organization.
+ * Creating or rotating one hands out the account's identity, so it needs
+ * `iam.service_account.act_as` on the service account as well.
  */
 export class HmacKeyClient {
   /**
@@ -62,19 +64,36 @@ export class HmacKeyClient {
 
   /**
    * Returns an HMAC key, deleted or not; never its secret. Needs
-   * `iam.hmac_key.get` on the organization.
+   * `iam.hmac_key.get` on the service account.
    */
   async getHmacKey(request: GetHmacKeyRequest, options?: CallOptions): Promise<HmacKey> {
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/hmacKeys/*" },
+        { "name": "projects/*/serviceAccounts/*/hmacKeys/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/hmacKeys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<HmacKey>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -82,19 +101,36 @@ export class HmacKeyClient {
   /**
    * Lists a service account's HMAC keys, oldest first; never a secret.
    * Deleted ones are listed only when `showDeleted` is set. Needs
-   * `iam.hmac_key.list` on the organization.
+   * `iam.hmac_key.list` on the service account.
    */
   async listHmacKeys(request: ListHmacKeysRequest, options?: CallOptions): Promise<ListHmacKeysResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/hmacKeys`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/hmacKeys`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ListHmacKeysResponse>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}/hmacKeys`,
-        query: query(request, ["parent"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -118,7 +154,7 @@ export class HmacKeyClient {
    * returns its secret in `secret`, in this response only: store it now.
    * Whoever holds the secret signs S3 requests as the service account, so
    * creating a key needs `iam.hmac_key.create` and
-   * `iam.service_account.act_as` on the organization. A service account has
+   * `iam.service_account.act_as` on the service account. A service account has
    * at most 10 keys that aren't deleted; an 11th is refused with
    * `CONFLICT`. A `WORKLOAD` service account never has a key: it is refused
    * with `INVALID_ARGUMENT`.
@@ -126,16 +162,34 @@ export class HmacKeyClient {
   async createHmacKey(request: CreateHmacKeyRequest, options?: CallOptions): Promise<HmacKey> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("parent", request.parent, ["iam"]);
-    const p0 = pathValue("parent", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*/serviceAccounts/*" },
+        { "parent": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*/serviceAccounts/*")}/hmacKeys`,
+          body: request.hmacKey,
+          query: query(request, ["parent", "hmacKey"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*/serviceAccounts/*")}/hmacKeys`,
+          body: request.hmacKey,
+          query: query(request, ["parent", "hmacKey"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<HmacKey>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/hmacKeys`,
-        body: request.hmacKey,
-        query: query(request, ["parent", "hmacKey"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -149,20 +203,37 @@ export class HmacKeyClient {
    * deleted in the same step, rotating never exceeds the limit of 10 keys.
    * Rotating a deleted key is refused with `CONFLICT`. Needs
    * `iam.hmac_key.rotate` and `iam.service_account.act_as` on the
-   * organization.
+   * service account.
    */
   async rotateHmacKey(request: RotateHmacKeyRequest, options?: CallOptions): Promise<HmacKey> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/hmacKeys/*" },
+        { "name": "projects/*/serviceAccounts/*/hmacKeys/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*")}:rotate`,
+          body: request,
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/hmacKeys/*")}:rotate`,
+          body: request,
+          idempotent: true,
+        };
+    }
     return this.service.call<HmacKey>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}:rotate`,
-        body: request,
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -172,20 +243,37 @@ export class HmacKeyClient {
    * refused from then on. A request the S3 endpoint is already serving
    * finishes. The key stays readable as `DELETED`, and its access key id is
    * never given to another key. Deleting a deleted key succeeds. Needs
-   * `iam.hmac_key.delete` on the organization.
+   * `iam.hmac_key.delete` on the service account.
    */
   async deleteHmacKey(request: DeleteHmacKeyRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*/hmacKeys/*" },
+        { "name": "projects/*/serviceAccounts/*/hmacKeys/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*/hmacKeys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*/hmacKeys/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<Empty>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -214,6 +302,7 @@ export interface HmacKey {
   /**
    * The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
    * service agent, or `//iam.origincloudapis.eu/services/{service}` for a
    * change the platform made itself.
@@ -265,7 +354,8 @@ export interface GetHmacKeyRequest {
 export interface ListHmacKeysRequest {
   /**
    * The service account whose keys to list,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**
@@ -291,7 +381,8 @@ export interface ListHmacKeysResponse {
 export interface CreateHmacKeyRequest {
   /**
    * The `EXTERNAL` service account to create the key for,
-   * `organizations/{organization}/serviceAccounts/{service_account}`.
+   * `organizations/{organization}/serviceAccounts/{service_account}` or
+   * `projects/{project}/serviceAccounts/{service_account}`.
    */
   parent?: string;
   /**

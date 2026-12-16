@@ -5,9 +5,11 @@ import {
   type CallOptions,
   type Client,
   type LongrunningOperation,
+  type Request,
   type Service,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
@@ -15,7 +17,9 @@ import {
  *
  * The long-running operations of a service: what its creates, updates and
  * deletes answer with, until their resource settles. Every service serves
- * this at its own host, for the operations its own methods return.
+ * this at its own host, for the operations its own methods return: a zonal
+ * service's are `projects/{project}/zones/{zone}/operations/{operation}`, a
+ * regional service's `projects/{project}/regions/{region}/operations/{operation}`.
  *
  * An operation is done when its resource reaches the state its method
  * promises, or failed when it can't get there; that outcome never changes
@@ -40,15 +44,32 @@ export class OperationClient {
   /** Returns an operation as it is now. */
   async getOperation(request: GetOperationRequest, options?: CallOptions): Promise<LongrunningOperation> {
     const n0 = this.service.relativeName("name", request.name, []);
-    const p0 = pathValue("name", n0, "projects/*/zones/*/operations/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "projects/*/zones/*/operations/*" },
+        { "name": "projects/*/regions/*/operations/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/zones/*/operations/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/regions/*/operations/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<LongrunningOperation>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -60,15 +81,32 @@ export class OperationClient {
    */
   async waitOperation(request: WaitOperationRequest, options?: CallOptions): Promise<LongrunningOperation> {
     const n0 = this.service.relativeName("name", request.name, []);
-    const p0 = pathValue("name", n0, "projects/*/zones/*/operations/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "projects/*/zones/*/operations/*" },
+        { "name": "projects/*/regions/*/operations/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/zones/*/operations/*")}:wait`,
+          body: request,
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/regions/*/operations/*")}:wait`,
+          body: request,
+          idempotent: true,
+        };
+    }
     return this.service.call<LongrunningOperation>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}:wait`,
-        body: request,
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -77,8 +115,9 @@ export class OperationClient {
 /** The request for GetOperation. */
 export interface GetOperationRequest {
   /**
-   * The operation to return, `projects/{project}/zones/{zone}/operations/{operation}`,
-   * exactly as a method returned it.
+   * The operation to return, `projects/{project}/zones/{zone}/operations/{operation}`
+   * or `projects/{project}/regions/{region}/operations/{operation}`, exactly
+   * as a method returned it.
    */
   name?: string;
 }

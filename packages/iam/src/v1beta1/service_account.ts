@@ -5,18 +5,25 @@ import {
   type CallOptions,
   type Client,
   type Empty,
+  type Request,
   type Service,
   newRequestId,
   pathValue,
   query,
+  selectBinding,
 } from "@origincloud/core";
 
 /**
  * Calls ServiceAccountService.
  *
- * Service accounts: an organization's identities for software, which never
- * log in interactively. A new service account holds no role: grant it one
- * with a role binding on its `member`. Software with an OIDC token of its
+ * Service accounts: identities for software, which never log in
+ * interactively. A service account belongs to an organization or to one of
+ * its projects, and never moves. Access to a project's service account can
+ * be granted on that project alone: a role binding on a project reaches the
+ * project's own service accounts and no other, one on the organization
+ * reaches every service account in it. A new service account holds no role:
+ * grant it one with a role binding on its `member`, in its organization or
+ * any of its projects. Software with an OIDC token of its
  * own, such as a CI job, acts as a `WORKLOAD` service account through a
  * federated credential (FederatedCredentialService). Software with none,
  * such as a job on a server of your own, acts as an `EXTERNAL` one with a
@@ -37,39 +44,74 @@ export class ServiceAccountClient {
 
   /**
    * Returns a service account, deleted or not. Needs
-   * `iam.service_account.list` on the organization.
+   * `iam.service_account.get` on the service account.
    */
   async getServiceAccount(request: GetServiceAccountRequest, options?: CallOptions): Promise<ServiceAccount> {
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*" },
+        { "name": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ServiceAccount>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
 
   /**
-   * Lists an organization's service accounts, oldest first. Deleted ones
-   * are listed only when `showDeleted` is set. Needs
-   * `iam.service_account.list` on the organization.
+   * Lists the service accounts of an organization or a project, oldest
+   * first: an organization's list holds its own service accounts, not its
+   * projects'. Deleted ones are listed only when `showDeleted` is set.
+   * Needs `iam.service_account.list` on the organization or the project.
    */
   async listServiceAccounts(request: ListServiceAccountsRequest, options?: CallOptions): Promise<ListServiceAccountsResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
-    const p0 = pathValue("parent", n0, "organizations/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*" },
+        { "parent": "projects/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*")}/serviceAccounts`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "GET",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*")}/serviceAccounts`,
+          query: query(request, ["parent"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ListServiceAccountsResponse>(
-      {
-        method: "GET",
-        path: `/v1beta1/${p0}/serviceAccounts`,
-        query: query(request, ["parent"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -89,23 +131,42 @@ export class ServiceAccountClient {
   }
 
   /**
-   * Creates a service account. It has no credential yet: give a
-   * `WORKLOAD` one a federated credential, an `EXTERNAL` one a key. Needs
-   * `iam.service_account.create` on the organization.
+   * Creates a service account in an organization or a project. It has no
+   * credential yet: give a `WORKLOAD` one a federated credential, an
+   * `EXTERNAL` one a key. Needs `iam.service_account.create` on the
+   * organization or the project.
    */
   async createServiceAccount(request: CreateServiceAccountRequest, options?: CallOptions): Promise<ServiceAccount> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("parent", request.parent, ["resourcemanager"]);
-    const p0 = pathValue("parent", n0, "organizations/*");
     if (n0 !== (request.parent ?? "")) request = { ...request, parent: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "parent": n0 }, [
+        { "parent": "organizations/*" },
+        { "parent": "projects/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "organizations/*")}/serviceAccounts`,
+          body: request.serviceAccount,
+          query: query(request, ["parent", "serviceAccount"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "POST",
+          path: `/v1beta1/${pathValue("parent", n0, "projects/*")}/serviceAccounts`,
+          body: request.serviceAccount,
+          query: query(request, ["parent", "serviceAccount"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<ServiceAccount>(
-      {
-        method: "POST",
-        path: `/v1beta1/${p0}/serviceAccounts`,
-        body: request.serviceAccount,
-        query: query(request, ["parent", "serviceAccount"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
@@ -115,27 +176,44 @@ export class ServiceAccountClient {
    * then on, an access token it already holds is refused on its next
    * request, and every role binding it holds, in any organization, is
    * removed. It stays readable as `DELETED`. Deleting a deleted service
-   * account succeeds. Needs `iam.service_account.revoke` on the
-   * organization.
+   * account succeeds. Needs `iam.service_account.revoke` on the service
+   * account.
    */
   async deleteServiceAccount(request: DeleteServiceAccountRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
     const n0 = this.service.relativeName("name", request.name, ["iam"]);
-    const p0 = pathValue("name", n0, "organizations/*/serviceAccounts/*");
     if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    let binding: Request;
+    switch (
+      selectBinding({ "name": n0 }, [
+        { "name": "organizations/*/serviceAccounts/*" },
+        { "name": "projects/*/serviceAccounts/*" },
+      ])
+    ) {
+      case 0:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "organizations/*/serviceAccounts/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+        break;
+      default:
+        binding = {
+          method: "DELETE",
+          path: `/v1beta1/${pathValue("name", n0, "projects/*/serviceAccounts/*")}`,
+          query: query(request, ["name"]),
+          idempotent: true,
+        };
+    }
     return this.service.call<Empty>(
-      {
-        method: "DELETE",
-        path: `/v1beta1/${p0}`,
-        query: query(request, ["name"]),
-        idempotent: true,
-      },
+      binding,
       options,
     );
   }
 }
 
-/** A credential of an organization for software. */
+/** An identity of an organization or a project for software. */
 export interface ServiceAccount {
   /** The service account's resource name. */
   name?: string;
@@ -143,7 +221,8 @@ export interface ServiceAccount {
   displayName?: string;
   /**
    * The service account's full name,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+   * or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * which a role binding names it by as a member.
    */
   member?: string;
@@ -152,6 +231,7 @@ export interface ServiceAccount {
   /**
    * The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
    * service agent, or `//iam.origincloudapis.eu/services/{service}` for a
    * change the platform made itself.
@@ -220,8 +300,8 @@ export interface GetServiceAccountRequest {
 /** The request for ListServiceAccounts. */
 export interface ListServiceAccountsRequest {
   /**
-   * The organization whose service accounts to list,
-   * `organizations/{organization}`.
+   * The organization or the project whose own service accounts to list,
+   * `organizations/{organization}` or `projects/{project}`.
    */
   parent?: string;
   /**
@@ -246,8 +326,8 @@ export interface ListServiceAccountsResponse {
 /** The request for CreateServiceAccount. */
 export interface CreateServiceAccountRequest {
   /**
-   * The organization to create the service account in,
-   * `organizations/{organization}`.
+   * The organization or the project to create the service account in,
+   * `organizations/{organization}` or `projects/{project}`.
    */
   parent?: string;
   /** The service account to create: its `displayName` and `type`. */

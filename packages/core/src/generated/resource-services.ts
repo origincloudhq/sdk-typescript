@@ -13,6 +13,7 @@ export const RESOURCE_SERVICES: readonly string[] = Object.freeze([
   "dns",
   "iam",
   "kms",
+  "kubernetes",
   "location",
   "network",
   "objectstorage",
