@@ -131,10 +131,16 @@ export class ClusterClient {
   }
 
   /**
-   * Deletes a cluster: its control plane, its endpoint and the data in its
-   * datastore, for good. Needs `kubernetes.cluster.delete` on the cluster.
-   * The cluster is `DELETING` at once; the operation is done once it is
-   * gone, after which reading it answers `NOT_FOUND`.
+   * Deletes a cluster: its node pools and their nodes, then its control
+   * plane, its endpoint and the data in its datastore, for good. Needs
+   * `kubernetes.cluster.delete` on the cluster. The cluster and every one
+   * of its node pools are `DELETING` at once, and the pools' running
+   * operations fail; the control plane is removed only once no node pool
+   * is left, and `stateReason` says how far the delete has got. The
+   * operation is done once the cluster is gone, after which reading it
+   * answers `NOT_FOUND`. If a node pool can't be removed, the cluster is
+   * `FAILED`, naming the node pool and why, its control plane kept, and
+   * the operation fails; delete it again once that is resolved.
    *
    * It answers with an operation to wait on, which has no result.
    */
@@ -200,8 +206,9 @@ export interface Cluster {
   /** Where the cluster is in its lifecycle. */
   state?: Cluster_State;
   /**
-   * Why the cluster is `FAILED`, or why the change an `UPDATING` cluster is
-   * making was refused; empty otherwise.
+   * Why the cluster is `FAILED`, why the change an `UPDATING` cluster is
+   * making was refused, or how far a `DELETING` cluster's delete has got;
+   * empty otherwise.
    */
   stateReason?: string;
   /**
@@ -257,7 +264,11 @@ export const Cluster_State = {
    * it is tried again.
    */
   UPDATING: "UPDATING",
-  /** Being deleted. */
+  /**
+   * Being deleted: its node pools first, then its control plane.
+   * `stateReason` says how far that has got, such as `deleting 2 node
+   * pools, 5 nodes left`, then `removing the control plane`.
+   */
   DELETING: "DELETING",
   /**
    * Its control plane couldn't be brought up or removed; `stateReason`
