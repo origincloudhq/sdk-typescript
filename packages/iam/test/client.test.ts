@@ -177,19 +177,18 @@ test("createRoleBinding keeps a given request id", async () => {
   const [client, calls] = await recordingClient({});
 
   await new RoleBindingClient(client).createRoleBinding({
-    parent: "organizations/o",
-    roleBinding: { member: "user:ada@example.com", role: "roles/viewer", project: "projects/p" },
+    parent: "projects/p",
+    roleBinding: { member: "user:ada@example.com", role: "roles/viewer" },
     requestId: "given",
   });
 
   const [created] = calls;
   assert.ok(created && calls.length === 1);
   assert.equal(created.method, "POST");
-  assert.equal(created.path, "/v1beta1/organizations/o/roleBindings");
+  assert.equal(created.path, "/v1beta1/projects/p/roleBindings");
   assert.deepEqual(JSON.parse(created.body), {
     member: "user:ada@example.com",
     role: "roles/viewer",
-    project: "projects/p",
   });
   assert.deepEqual([...created.query], [["requestId", "given"]]);
 });

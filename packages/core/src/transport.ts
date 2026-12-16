@@ -309,7 +309,7 @@ export function pathValue(field: string, value: string | undefined, pattern: str
 }
 
 /** Whether `value` has the form `pattern` gives it, as {@link pathValue} takes it. */
-function matches(value: string, pattern: string): boolean {
+export function matches(value: string, pattern: string): boolean {
   const got = value.split("/");
   const want = pattern.split("/");
   return (

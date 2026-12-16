@@ -34,6 +34,7 @@ test("the services are the APIs with resources", () => {
     "dns",
     "iam",
     "kms",
+    "kubernetes",
     "location",
     "network",
     "objectstorage",
