@@ -17,10 +17,10 @@ import {
  * A key's grants.
  *
  * Making, renewing and deleting a grant needs `kms.grant.create`,
- * `kms.grant.update` and `kms.grant.delete` on the key's project, which the
+ * `kms.grant.update` and `kms.grant.delete` on the key, which the
  * platform's own services hold where you let them use your keys; none of
  * them lets the holder use the key itself. Reading and listing need
- * `kms.grant.get` and `kms.grant.list`.
+ * `kms.grant.get` and `kms.grant.list` on the key.
  */
 export class GrantClient {
   /**
@@ -38,7 +38,7 @@ export class GrantClient {
    * Returns a grant that hasn't expired; an expired one is `NOT_FOUND`. A
    * grant made moments ago may be refused with `SERVICE_UNAVAILABLE`,
    * retryable, until its zone's change arrives. Needs `kms.grant.get` on
-   * the project.
+   * the key.
    */
   async getGrant(request: GetGrantRequest, options?: CallOptions): Promise<Grant> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -58,7 +58,7 @@ export class GrantClient {
   /**
    * Lists a key's grants that haven't expired, in every zone, ordered by
    * name. A grant made moments ago may be missing from the list until its
-   * zone's change arrives. Needs `kms.grant.list` on the project.
+   * zone's change arrives. Needs `kms.grant.list` on the key.
    */
   async listGrants(request: ListGrantsRequest, options?: CallOptions): Promise<ListGrantsResponse> {
     const n0 = this.service.relativeName("parent", request.parent, ["kms"]);
@@ -95,7 +95,7 @@ export class GrantClient {
    * the region's, an empty encryption context, or a `ttl` outside 1 to 60
    * minutes, with `CONFLICT` for a key that isn't enabled, and with
    * `FORBIDDEN` for an encryption context retired on the key. Needs
-   * `kms.grant.create` on the project.
+   * `kms.grant.create` on the key.
    */
   async createGrant(request: CreateGrantRequest, options?: CallOptions): Promise<Grant> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -118,7 +118,7 @@ export class GrantClient {
    * Extends a grant that hasn't expired to `ttl` from now. An expired
    * grant isn't renewed: `CONFLICT`, and a new one is made instead. A grant
    * whose encryption context was retired on the key since isn't renewed
-   * either: `FORBIDDEN`. Needs `kms.grant.update` on the project.
+   * either: `FORBIDDEN`. Needs `kms.grant.update` on the key.
    */
   async renewGrant(request: RenewGrantRequest, options?: CallOptions): Promise<Grant> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -136,7 +136,7 @@ export class GrantClient {
 
   /**
    * Ends a grant before it expires: from then on it opens nothing. Needs
-   * `kms.grant.delete` on the project.
+   * `kms.grant.delete` on the key.
    */
   async deleteGrant(request: DeleteGrantRequest, options?: CallOptions): Promise<Empty> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
