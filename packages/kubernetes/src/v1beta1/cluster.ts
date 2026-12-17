@@ -188,6 +188,45 @@ export class ClusterClient {
       options,
     );
   }
+
+  /**
+   * Generates the token a node uses to join the cluster: a bootstrap
+   * token, with the cluster's endpoint and the certificate authority its
+   * API server's certificate is checked against. A node's image calls it
+   * once, as it boots, and you don't need to call it yourself.
+   *
+   * Only an instance of one of the cluster's node pools may call it, with
+   * its instance credential, running as the cluster's node service account.
+   * Any other caller is refused with `PERMISSION_DENIED`, a person's or a
+   * service account's own token included. Each instance gets one token, at
+   * its first call; a second call is refused with `FAILED_PRECONDITION`.
+   * So is a call for a cluster that isn't `RUNNING` or `UPDATING`, or for
+   * an instance that isn't starting or running, or whose node pool is being
+   * deleted.
+   *
+   * The token is issued once per instance. It is removed from the cluster
+   * shortly after the instance's node has registered, and it expires 15
+   * minutes after it was generated: until then the cluster accepts it, as
+   * it does any bootstrap token. It can only register a node: it belongs
+   * to the group the cluster binds node registration to, and to no other.
+   *
+   * An instance whose call was answered but that didn't join, because the
+   * answer was lost or its boot failed after it, can't get another token:
+   * replace the instance. Its node pool doesn't replace it on its own.
+   */
+  async generateNodeJoinToken(request: GenerateNodeJoinTokenRequest, options?: CallOptions): Promise<GenerateNodeJoinTokenResponse> {
+    const n0 = this.service.relativeName("name", request.name, ["kubernetes"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/clusters/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<GenerateNodeJoinTokenResponse>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:generateNodeJoinToken`,
+        body: request,
+      },
+      options,
+    );
+  }
 }
 
 /** A Kubernetes cluster in a region, whose control plane Origin runs. */
@@ -370,5 +409,36 @@ export interface BreakGlassCredentials {
    * When the client certificate expires, at most one hour after it was
    * issued.
    */
+  expireTime?: string;
+}
+
+/** The request for GenerateNodeJoinToken. */
+export interface GenerateNodeJoinTokenRequest {
+  /**
+   * The cluster the calling instance joins: the full name its user data
+   * names.
+   */
+  name?: string;
+}
+
+/**
+ * The response of GenerateNodeJoinToken: what a node needs to join its
+ * cluster.
+ */
+export interface GenerateNodeJoinTokenResponse {
+  /** The URL of the cluster's API server, `https://` and its host and port. */
+  endpoint?: string;
+  /**
+   * The certificate authority the API server's certificate is checked
+   * against, PEM-encoded.
+   */
+  clusterCaCertificate?: string;
+  /**
+   * The bootstrap token, `<id>.<secret>`. It is generated for this response
+   * alone and isn't kept by Origin: hand it to the node's join and discard
+   * it.
+   */
+  token?: string;
+  /** When the token expires, 15 minutes after it was generated. */
   expireTime?: string;
 }
