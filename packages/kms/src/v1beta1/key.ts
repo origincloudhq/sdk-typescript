@@ -21,6 +21,11 @@ import {
  * context it was made with. A signing key signs with ECDSA over P-256 and
  * SHA-256 (ASN.1 DER signatures) or with Ed25519; its public keys are read
  * with GetPublicKey.
+ *
+ * Creating and listing keys need their permission on the project. Every
+ * other method needs its permission on the key, which a role binding on
+ * the organization or the project gives for each of its keys, and one
+ * limited to a list of `resources` for the keys it lists alone.
  */
 export class KeyClient {
   /**
@@ -34,7 +39,7 @@ export class KeyClient {
     this.service = client.service("kms", true);
   }
 
-  /** Returns a key, deleted or not. Needs `kms.key.get` on the project. */
+  /** Returns a key, deleted or not. Needs `kms.key.get` on the key. */
   async getKey(request: GetKeyRequest, options?: CallOptions): Promise<Key> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
     const p0 = pathValue("name", n0, "projects/*/regions/*/keys/*");
@@ -115,7 +120,7 @@ export class KeyClient {
    * deleted key can't be changed: undelete it first. A key the platform
    * manages (`platformManaged`) is refused with `FORBIDDEN`, even when the
    * request would change nothing. Needs
-   * `kms.key.update` on the project.
+   * `kms.key.update` on the key.
    */
   async updateKey(request: UpdateKeyRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -140,7 +145,7 @@ export class KeyClient {
    * `destroyDelay`. Until then UndeleteKey restores it, disabled. After it,
    * nothing it encrypted can ever be decrypted again. Deleting a deleted key
    * succeeds and changes nothing. A key the platform manages is refused with
-   * `FORBIDDEN`, deleted or not. Needs `kms.key.delete` on the project.
+   * `FORBIDDEN`, deleted or not. Needs `kms.key.delete` on the key.
    */
   async deleteKey(request: DeleteKeyRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -163,7 +168,7 @@ export class KeyClient {
    * `DISABLED`, to be enabled with UpdateKey. Refused with `CONFLICT` for a
    * key that isn't deleted, or whose `purgeTime` has passed, and with
    * `FORBIDDEN` for a key the platform manages. Needs `kms.key.undelete` on
-   * the project, which `kms.key.delete` doesn't include.
+   * the key, which `kms.key.delete` doesn't include.
    */
   async undeleteKey(request: UndeleteKeyRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -186,7 +191,7 @@ export class KeyClient {
    * and signatures use it, and every earlier version still decrypts and
    * its public key stays readable. Refused with `CONFLICT` for a key that
    * isn't enabled, and with `FORBIDDEN` for a key the platform manages.
-   * Needs `kms.key.rotate` on the project.
+   * Needs `kms.key.rotate` on the key.
    */
   async rotateKey(request: RotateKeyRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -215,7 +220,7 @@ export class KeyClient {
    * changes nothing. Refused with `FORBIDDEN` for a key the platform doesn't
    * manage and for anyone but a platform service agent, and with
    * `BAD_REQUEST` for an empty context. Needs `kms.key.retire_context` on
-   * the project, which no customer role holds.
+   * the key, which no customer role holds.
    */
   async retireEncryptionContext(request: RetireEncryptionContextRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -239,7 +244,7 @@ export class KeyClient {
    * with a data key from GenerateDataKey. Refused with `CONFLICT` for a key
    * that isn't enabled, with `BAD_REQUEST` for a signing key, and with
    * `FORBIDDEN` under a context retired on the key. Needs `kms.key.encrypt`
-   * on the project.
+   * on the key.
    */
   async encrypt(request: EncryptRequest, options?: CallOptions): Promise<EncryptResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -261,7 +266,7 @@ export class KeyClient {
    * ciphertext that doesn't decrypt under this key and context, with
    * `CONFLICT` for a key that isn't enabled, and with `FORBIDDEN` under a
    * context retired on the key, whatever the ciphertext. Needs
-   * `kms.key.decrypt` on the project.
+   * `kms.key.decrypt` on the key.
    */
   async decrypt(request: DecryptRequest, options?: CallOptions): Promise<DecryptResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -283,7 +288,7 @@ export class KeyClient {
    * Encrypt your data with the plaintext, keep only the ciphertext beside
    * it, and recover the data key with Decrypt when you need it. Refused
    * with `FORBIDDEN` under a context retired on the key. Needs
-   * `kms.key.generate_data_key` on the project.
+   * `kms.key.generate_data_key` on the key.
    */
   async generateDataKey(request: GenerateDataKeyRequest, options?: CallOptions): Promise<GenerateDataKeyResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -304,7 +309,7 @@ export class KeyClient {
    * version `keyVersion` names. ECDSA hashes
    * the data with SHA-256 itself: send the data, not a digest. Refused with
    * `CONFLICT` for a key that isn't enabled, and with `BAD_REQUEST` for an
-   * `ENCRYPT_DECRYPT` key. Needs `kms.key.sign` on the project.
+   * `ENCRYPT_DECRYPT` key. Needs `kms.key.sign` on the key.
    */
   async sign(request: SignRequest, options?: CallOptions): Promise<SignResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -324,7 +329,7 @@ export class KeyClient {
    * Returns a signing key version's public key, to verify its signatures
    * with. Answered for a disabled or deleted key too, until its material is
    * destroyed. Refused with `BAD_REQUEST` for an `ENCRYPT_DECRYPT` key.
-   * Needs `kms.key.get_public_key` on the project.
+   * Needs `kms.key.get_public_key` on the key.
    */
   async getPublicKey(request: GetPublicKeyRequest, options?: CallOptions): Promise<PublicKey> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
