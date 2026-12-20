@@ -81,7 +81,11 @@ export class ImageClient {
 
   /**
    * Creates an image from the project's protected snapshots in the zone.
-   * The snapshots can't be unprotected while the image exists.
+   * The snapshots can't be unprotected while the image exists. An image
+   * with a disk created from a snapshot is returned `PENDING`, while
+   * storage checks its snapshots once more, and becomes `AVAILABLE`, or
+   * `FAILED` with the reason in `stateReason`; read it with `GetImage`.
+   * One without is `AVAILABLE` at once.
    */
   async createImage(request: CreateImageRequest, options?: CallOptions): Promise<Image> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -175,6 +179,8 @@ export interface Image {
    * console shows.
    */
   tags?: Record<string, string>;
+  /** Why the image is `FAILED`; empty otherwise. */
+  stateReason?: string;
 }
 
 /** The CPU architecture an image boots on. */
@@ -216,6 +222,20 @@ export const Image_State = {
    * run, stop and start as before. A public image only.
    */
   OBSOLETE: "OBSOLETE",
+  /**
+   * Created, while storage checks its snapshots once more. A launch from
+   * it is refused with `FAILED_PRECONDITION` until it is `AVAILABLE`,
+   * usually within seconds. Its snapshots can't be unprotected already.
+   */
+  PENDING: "PENDING",
+  /**
+   * A snapshot it is created from can't be cloned from, for example
+   * because it was unprotected before the image was created;
+   * `stateReason` says which and why. A launch from it is refused with
+   * `FAILED_PRECONDITION`. Delete it, which frees its snapshots, and
+   * create it again once they can be cloned from.
+   */
+  FAILED: "FAILED",
 } as const;
 
 /** Where the image is in its lifecycle. */
