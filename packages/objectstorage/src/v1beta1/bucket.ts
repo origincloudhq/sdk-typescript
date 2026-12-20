@@ -15,8 +15,9 @@ import {
  * Calls ObjectStorageService.
  *
  * Buckets: creating, reading, listing and deleting them, switching
- * whether they accept HMAC keys and whether their objects are public, and
- * configuring their static website.
+ * whether they accept HMAC keys and whether their objects are public,
+ * configuring their static website, and reading and setting their
+ * versioning.
  */
 export class ObjectStorageClient {
   /**
@@ -234,6 +235,64 @@ export class ObjectStorageClient {
       options,
     );
   }
+
+  /**
+   * Returns a bucket's versioning, read from the bucket's storage at the
+   * time of the call: the same state S3's `GetBucketVersioning`
+   * (`GET /{bucket}?versioning`) reports, whichever of the two set it.
+   * Needs `objectstorage.bucket.get_versioning` on the bucket, the
+   * permission S3's `GetBucketVersioning` needs. A bucket that doesn't
+   * exist, or was deleted, is refused with `NOT_FOUND`. If the bucket's
+   * storage can't be asked now, the call is refused with `UNAVAILABLE`, to
+   * be retried.
+   */
+  async getBucketVersioning(request: GetBucketVersioningRequest, options?: CallOptions): Promise<BucketVersioning> {
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*/versioning");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<BucketVersioning>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}`,
+        query: query(request, ["name"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
+   * Turns a bucket's versioning on (`ENABLED`) or pauses it (`SUSPENDED`),
+   * and returns the versioning as it stands after, as S3's
+   * `PutBucketVersioning` (`PUT /{bucket}?versioning`) does: the two set
+   * the same state, and either reads what the other set. Setting the state
+   * the bucket has already succeeds and changes nothing. A bucket can't go
+   * back to `UNVERSIONED` once versioning was enabled: `UNVERSIONED` and
+   * `STATUS_UNSPECIFIED` are refused with `BAD_REQUEST`.
+   *
+   * A bucket that doesn't exist, or was deleted, is refused with
+   * `NOT_FOUND`. A bucket the platform blocked for abuse (`blocked`) is
+   * refused with `FAILED_PRECONDITION`. A bucket whose storage is still
+   * being set up (`CREATING`), or whose storage can't be asked now, is
+   * refused with `UNAVAILABLE`, to be retried. Needs
+   * `objectstorage.bucket.set_versioning` on the bucket, the permission
+   * S3's `PutBucketVersioning` needs.
+   */
+  async setBucketVersioning(request: SetBucketVersioningRequest, options?: CallOptions): Promise<BucketVersioning> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*/versioning");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<BucketVersioning>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:set`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+  }
 }
 
 /**
@@ -414,6 +473,49 @@ export interface Bucket_Website {
   errorDocument?: string;
 }
 
+/**
+ * A bucket's versioning: whether overwriting or deleting an object keeps
+ * its earlier version. It is held by the bucket's storage, and S3's
+ * `GetBucketVersioning` and `PutBucketVersioning` read and set the same
+ * state.
+ */
+export interface BucketVersioning {
+  /**
+   * The versioning's resource name,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+   */
+  name?: string;
+  /** The bucket's versioning status. */
+  status?: BucketVersioning_Status;
+}
+
+/** A bucket's versioning status, as S3 names it. */
+export const BucketVersioning_Status = {
+  /** Not set. */
+  STATUS_UNSPECIFIED: "STATUS_UNSPECIFIED",
+  /**
+   * Versioning was never enabled: an overwrite or a delete replaces or
+   * removes the object, and keeps nothing. S3 reports no `Status`. Every
+   * bucket starts here, and can't return here once it left.
+   */
+  UNVERSIONED: "UNVERSIONED",
+  /**
+   * Every overwrite and delete keeps the object's earlier version, which
+   * stays readable by its `versionId` and is stored and billed until it
+   * is deleted, by hand or by a lifecycle rule. S3's `Enabled`.
+   */
+  ENABLED: "ENABLED",
+  /**
+   * New overwrites and deletes keep no earlier version, as an
+   * unversioned bucket's, while the versions kept before stay. S3's
+   * `Suspended`.
+   */
+  SUSPENDED: "SUSPENDED",
+} as const;
+
+/** A bucket's versioning status, as S3 names it. */
+export type BucketVersioning_Status = (typeof BucketVersioning_Status)[keyof typeof BucketVersioning_Status];
+
 /** The request for GetBucket. */
 export interface GetBucketRequest {
   /** The bucket to return. */
@@ -550,6 +652,35 @@ export interface SetBucketWebsiteRequest {
   /**
    * A UUID; a repeat with the same id within a day returns the bucket as
    * the first request left it instead of setting the website again.
+   */
+  requestId?: string;
+}
+
+/** The request for GetBucketVersioning. */
+export interface GetBucketVersioningRequest {
+  /**
+   * The versioning to return,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+   */
+  name?: string;
+}
+
+/** The request for SetBucketVersioning. */
+export interface SetBucketVersioningRequest {
+  /**
+   * The versioning to set,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/versioning`.
+   */
+  name?: string;
+  /**
+   * `ENABLED` to keep every object's earlier versions, `SUSPENDED` to stop
+   * keeping new ones. `UNVERSIONED` and `STATUS_UNSPECIFIED` are refused
+   * with `BAD_REQUEST`.
+   */
+  status?: BucketVersioning_Status;
+  /**
+   * A UUID; a repeat with the same id within a day returns the versioning
+   * as the first request left it instead of setting it again.
    */
   requestId?: string;
 }
