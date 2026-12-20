@@ -95,7 +95,9 @@ export class InstanceClient {
    * Launches an instance. The operation is done once the instance is
    * `RUNNING`, or failed once it is `FAILED`, with the reason in
    * `stateReason`; a failed instance still exists, and can be started
-   * again or deleted.
+   * again or deleted. For an image family with a configuration schema,
+   * read it with `GetImageFamily` first: it says what `imageConfig`
+   * holds and which other fields the family refuses or requires.
    *
    * It answers with an operation to wait on, whose result is the Instance.
    */
@@ -127,7 +129,10 @@ export class InstanceClient {
    * quota or a subnet with no address left. The operation is done once
    * the instance is `RUNNING`, or failed once it is `FAILED`, with the
    * reason in `stateReason`; a failed instance still exists, keeps the
-   * interfaces created for it, and can be started again or deleted.
+   * interfaces created for it, and can be started again or deleted. For an
+   * image family with a configuration schema, read it with `GetImageFamily`
+   * first: it says what `imageConfig` holds and which other fields the
+   * family refuses or requires.
    *
    * It answers with an operation to wait on, whose result is the Instance.
    */
@@ -461,9 +466,10 @@ export interface Instance {
   placementGroup?: string;
   /**
    * The configuration the image family's schema asks for, as a JSON object,
-   * as `LaunchTemplateData.image_config` describes it: checked at launch
-   * against `imageConfigSchemaVersion` of the family's schema and
-   * stored as given. Fixed at launch: a different block is a new instance.
+   * as `LaunchTemplateData.image_config` describes it; `GetImageFamily`
+   * returns the schema, in `configSchemas`. Checked at launch against
+   * `imageConfigSchemaVersion` of the family's schema and stored as
+   * given. Fixed at launch: a different block is a new instance.
    */
   imageConfig?: Record<string, unknown>;
   /**
