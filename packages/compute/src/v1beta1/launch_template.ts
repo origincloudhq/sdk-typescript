@@ -516,6 +516,20 @@ export interface LaunchTemplateData {
    * for the instance type. Empty for an instance in none.
    */
   placementGroup?: string;
+  /**
+   * The configuration the image family's schema asks for, as a JSON object:
+   * what an instance launched from one of the family's images is told,
+   * such as the container a container OS image runs. Checked against the
+   * schema version of the image the launch resolves to (a pinned image's
+   * own, else the family's current image's), and refused with
+   * `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit.
+   * Refused for a family without a schema. A block that holds a secret
+   * version or a storage object needs `serviceAccount`, which the instance
+   * reads it with. It holds references to secrets, never their values, and
+   * is returned on every read. At most 16 KiB serialized. With a launch
+   * template, a launch's own block replaces the version's whole.
+   */
+  imageConfig?: Record<string, unknown>;
 }
 
 /** A disk on the machine an instance runs on. */
