@@ -94,7 +94,8 @@ export class ImageFamilyClient {
 
   /**
    * Lists every image family, including those no longer offered: check
-   * `available` before launching from one.
+   * `available` before launching from one. Leaves out each family's
+   * `configSchemas`, for size: `GetImageFamily` returns them.
    */
   async listImageFamilies(request: ListImageFamiliesRequest, options?: CallOptions): Promise<ListImageFamiliesResponse> {
     return this.service.call<ListImageFamiliesResponse>(
@@ -179,7 +180,254 @@ export interface ImageFamily {
    * still launches by name.
    */
   listed?: boolean;
+  /**
+   * The family's published configuration schema versions, oldest first:
+   * what the `imageConfig` block of an instance launched from the family's
+   * images may hold, and its launch rules. Each version accepts every block
+   * the one before it accepted; a published version never changes. Empty
+   * for a family without a schema. Returned by `GetImageFamily`, and left
+   * out by `ListImageFamilies`.
+   */
+  configSchemas?: ConfigSchema[];
 }
+
+/**
+ * One version of an image family's configuration schema: the fields of the
+ * `imageConfig` block, and what a launch from an image of the version does
+ * with the block and the launch's other fields.
+ */
+export interface ConfigSchema {
+  /**
+   * The version: 1 for the family's first, then each one the version before
+   * it plus one.
+   */
+  version?: number;
+  /**
+   * The block's top-level fields. The block itself is a JSON object, and a
+   * key no field names is refused.
+   */
+  fields?: ConfigField[];
+  /**
+   * What a launch from an image of the version does with the block and the
+   * launch's other fields.
+   */
+  launchRules?: LaunchRules;
+  /**
+   * The version's JSON Schema (draft 2020-12), derived from it, for editors
+   * and code generators. It checks less than the platform does: not that
+   * the elements of a list differ in their `unique_by` field, not the
+   * block's size, and not whether a referenced resource exists and may be
+   * read.
+   */
+  jsonSchema?: Record<string, unknown>;
+}
+
+/** A named field of the block, or of an object in it. */
+export interface ConfigField {
+  /**
+   * The field's key in its object: lowerCamelCase, unique among its
+   * siblings.
+   */
+  name?: string;
+  /** What the field is for, for people. */
+  description?: string;
+  /** Whether the field must be present. */
+  required?: boolean;
+  /**
+   * The value the image uses when the field is absent; unset when it has
+   * none. The platform never fills it into the block.
+   */
+  defaultValue?: unknown;
+  /** What the field's value is. */
+  type?: ConfigType;
+}
+
+/** A field's type, with that type's constraints. */
+export interface ConfigType {
+  /** A JSON string. */
+  stringType?: StringType;
+  /** A JSON number with no fraction, from -(2^53 - 1) to 2^53 - 1. */
+  integerType?: IntegerType;
+  /** `true` or `false`. */
+  booleanType?: BooleanType;
+  /** A JSON array. */
+  listType?: ListType;
+  /** A JSON object whose keys are free. */
+  mapType?: MapType;
+  /** A JSON object with the keys its fields name. */
+  objectType?: ObjectType;
+  /**
+   * The full name of another resource, or for a storage object a bucket's
+   * full name and a key.
+   */
+  referenceType?: ReferenceType;
+  /**
+   * A JSON string, or `{"secret": "<a secret version's full name>"}` for
+   * a value kept in Secret Manager. The constraints apply to the string.
+   */
+  secretOrStringType?: StringType;
+}
+
+/** A string's constraints. Each one that is set applies. */
+export interface StringType {
+  /** The most characters the string may have; unset when there is no limit. */
+  maxLength?: number;
+  /** The format the string must have. */
+  format?: StringType_Format;
+  /**
+   * With `ABSOLUTE_PATH` only: paths refused, each with every path under it.
+   * `/` refuses only the root itself.
+   */
+  refusedPrefixes?: string[];
+  /** The values the string may have; empty when it may have any. */
+  enumValues?: string[];
+}
+
+/** A format a string can be required to have. */
+export const StringType_Format = {
+  /** No format. */
+  FORMAT_UNSPECIFIED: "FORMAT_UNSPECIFIED",
+  /**
+   * An environment variable's name: a letter or `_`, then letters, digits
+   * and `_`.
+   */
+  ENV_NAME: "ENV_NAME",
+  /**
+   * An absolute path: `/` and segments, none of them empty, `.` or `..`,
+   * with no trailing `/`.
+   */
+  ABSOLUTE_PATH: "ABSOLUTE_PATH",
+  /** A file's name: one path segment, not `.` or `..`, with no `/`. */
+  FILE_NAME: "FILE_NAME",
+  /**
+   * A container image's reference,
+   * `[registry/]repository[:tag][@sha256:digest]`.
+   */
+  OCI_REFERENCE: "OCI_REFERENCE",
+  /** A user and an optional group, as decimal numbers: `uid[:gid]`. */
+  UID_GID: "UID_GID",
+  /** A number and a unit, `ms`, `s`, `m` or `h`, such as `30s`. */
+  DURATION: "DURATION",
+} as const;
+
+/** A format a string can be required to have. */
+export type StringType_Format = (typeof StringType_Format)[keyof typeof StringType_Format];
+
+/** An integer's bounds, both inclusive. */
+export interface IntegerType {
+  /** The least value; unset when there is none but the type's. */
+  minimum?: string;
+  /** The greatest value; unset when there is none but the type's. */
+  maximum?: string;
+}
+
+/** A boolean, which has no constraints. */
+export interface BooleanType {}
+
+/** A list's element type and constraints. */
+export interface ListType {
+  /** The type of each element. */
+  element?: ConfigType;
+  /** The most elements the list may have; unset when there is no limit. */
+  maxItems?: number;
+  /**
+   * The name of a field of the element objects whose values must differ
+   * between elements, such as `mountPath`; empty when there is none.
+   */
+  uniqueField?: string;
+}
+
+/** A map's key format, value type and size. */
+export interface MapType {
+  /** The format every key must have; `FORMAT_UNSPECIFIED` for any key. */
+  keyFormat?: StringType_Format;
+  /** The type of each value. */
+  value?: ConfigType;
+  /** The most entries the map may have; unset when there is no limit. */
+  maxEntries?: number;
+}
+
+/**
+ * An object's fields, and the groups of them of which exactly one is
+ * present.
+ */
+export interface ObjectType {
+  /** The object's fields. A key no field names is refused. */
+  fields?: ConfigField[];
+  /** The object's groups of fields of which exactly one is present. */
+  exclusiveGroups?: ObjectType_ExclusiveGroup[];
+}
+
+/** Optional fields of the object of which exactly one is present. */
+export interface ObjectType_ExclusiveGroup {
+  /** The group's name: lowerCamelCase, unique in the object. */
+  name?: string;
+  /** The names of the group's fields. */
+  fields?: string[];
+}
+
+/**
+ * A reference to another resource. Its syntax is checked when the block is
+ * given, and at launch also that the resource may be used.
+ */
+export interface ReferenceType {
+  /** What the reference names. */
+  kind?: ReferenceType_Kind;
+}
+
+/** What a reference names. */
+export const ReferenceType_Kind = {
+  /** Not set. */
+  KIND_UNSPECIFIED: "KIND_UNSPECIFIED",
+  /**
+   * A Secret Manager secret version's full name; `versions/latest` is
+   * allowed.
+   */
+  SECRET_VERSION: "SECRET_VERSION",
+  /** A volume's full name, in the instance's project and zone. */
+  VOLUME: "VOLUME",
+  /**
+   * A storage object: `{"bucket": "<a bucket's full name>", "key":
+   * "<the object's key>"}`.
+   */
+  STORAGE_OBJECT: "STORAGE_OBJECT",
+} as const;
+
+/** What a reference names. */
+export type ReferenceType_Kind = (typeof ReferenceType_Kind)[keyof typeof ReferenceType_Kind];
+
+/**
+ * For the `imageConfig` block and each of the launch's other fields that
+ * depend on the image: whether a launch from an image of the version
+ * refuses, allows or requires it.
+ */
+export interface LaunchRules {
+  /** The `imageConfig` block. */
+  imageConfig?: LaunchRules_Rule;
+  /** The key pair. */
+  keyPair?: LaunchRules_Rule;
+  /** The login user. */
+  loginUser?: LaunchRules_Rule;
+  /** The user data. */
+  userData?: LaunchRules_Rule;
+  /** The service account. */
+  serviceAccount?: LaunchRules_Rule;
+}
+
+/** What a launch does with a field. */
+export const LaunchRules_Rule = {
+  /** Not stated: the field is allowed. */
+  RULE_UNSPECIFIED: "RULE_UNSPECIFIED",
+  /** The field may be given. */
+  ALLOWED: "ALLOWED",
+  /** A launch giving the field is refused. */
+  REFUSED: "REFUSED",
+  /** A launch without the field is refused. */
+  REQUIRED: "REQUIRED",
+} as const;
+
+/** What a launch does with a field. */
+export type LaunchRules_Rule = (typeof LaunchRules_Rule)[keyof typeof LaunchRules_Rule];
 
 /** The request for GetInstanceType. */
 export interface GetInstanceTypeRequest {
@@ -215,7 +463,7 @@ export interface ListImageFamiliesRequest {}
 export interface ListImageFamiliesResponse {
   /**
    * Every image family, those not listed included, in the order the
-   * platform offers them.
+   * platform offers them, each without its `configSchemas`.
    */
   imageFamilies?: ImageFamily[];
 }
