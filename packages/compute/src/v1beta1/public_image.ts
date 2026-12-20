@@ -121,6 +121,14 @@ export interface PublicImage {
    * `SHA256SUMS`. Set with `sourceUri`, and empty without it.
    */
   sourceSha256?: string;
+  /**
+   * The version of its image family's configuration schema the image
+   * implements: the `imageConfig` block a launch from it may carry is
+   * checked against this version, not against the family's newest. 0 for an
+   * image without one: an image of no family, or of a family without a
+   * configuration schema.
+   */
+  configSchemaVersion?: number;
 }
 
 /** A disk of a public image. */
