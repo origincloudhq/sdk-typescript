@@ -92,7 +92,9 @@ export class LaunchTemplateClient {
    * their names say: their type, and that a key pair, a subnet, a network
    * interface or a security group is the template's project's and a
    * service account its organization's. Whether they exist, and are in the
-   * zone an instance is launched in, is checked at that launch.
+   * zone an instance is launched in, is checked at that launch. An
+   * `imageConfig` block is checked against the family's configuration
+   * schema, which `GetImageFamily` returns: read it first.
    */
   async createLaunchTemplate(request: CreateLaunchTemplateRequest, options?: CallOptions): Promise<LaunchTemplate> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -519,9 +521,14 @@ export interface LaunchTemplateData {
   /**
    * The configuration the image family's schema asks for, as a JSON object:
    * what an instance launched from one of the family's images is told,
-   * such as the container a container OS image runs. Checked against the
-   * schema version of the image the launch resolves to (a pinned image's
-   * own, else the family's current image's), and refused with
+   * such as the container a container OS image runs. Its fields are the
+   * family's, not the API's: read them first with `GetImageFamily`, whose
+   * `configSchemas` lists each version's `fields` (their types, which are
+   * required, and a description of each) and `launchRules` (which of the
+   * launch's other fields the family refuses or requires); the newest
+   * version is the last. Checked against the schema version of the image
+   * the launch resolves to (a pinned image's own, else the family's current
+   * image's), and refused with
    * `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit.
    * Refused for a family without a schema. A block that holds a secret
    * version or a storage object needs `serviceAccount`, which the instance

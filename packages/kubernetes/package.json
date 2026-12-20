@@ -1,6 +1,6 @@
 {
   "name": "@origincloud/kubernetes",
-  "version": "0.132.0",
+  "version": "0.133.0",
   "description": "Origin Cloud's kubernetes service: managed Kubernetes: clusters whose control plane Origin runs and keeps highly available, with worker nodes of your own.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/origincloudhq/sdk-typescript#readme",
@@ -34,9 +34,9 @@
     "!dist/**/*.tsbuildinfo"
   ],
   "peerDependencies": {
-    "@origincloud/core": "^0.132.0"
+    "@origincloud/core": "^0.133.0"
   },
   "devDependencies": {
-    "@origincloud/core": "^0.132.0"
+    "@origincloud/core": "^0.133.0"
   }
 }
