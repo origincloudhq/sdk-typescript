@@ -459,6 +459,19 @@ export interface Instance {
    * never placed anyway. Fixed at launch.
    */
   placementGroup?: string;
+  /**
+   * The configuration the image family's schema asks for, as a JSON object,
+   * as `LaunchTemplateData.image_config` describes it: checked at launch
+   * against `imageConfigSchemaVersion` of the family's schema and
+   * stored as given. Fixed at launch: a different block is a new instance.
+   */
+  imageConfig?: Record<string, unknown>;
+  /**
+   * The version of the image family's configuration schema `imageConfig`
+   * was checked against: the one the instance's image implements. 0 for an
+   * instance launched without a block.
+   */
+  imageConfigSchemaVersion?: number;
 }
 
 /** Where the instance is in its lifecycle. */
