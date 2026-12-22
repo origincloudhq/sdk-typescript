@@ -85,8 +85,8 @@ export class NodePoolClient {
    * Creates a node pool in a cluster. Needs `kubernetes.node_pool.create`
    * on the cluster. Its nodes are instances in the cluster's project and
    * count against its compute quotas. The node pool is `PROVISIONING` at
-   * once; the operation is done once it is `RUNNING`, with its nodes
-   * joined, or failed once it is `FAILED`.
+   * once; the operation is done once it is `RUNNING`, with every node
+   * registered in the cluster, or failed once it is `FAILED`.
    *
    * It answers with an operation to wait on, whose result is the NodePool.
    */
@@ -112,7 +112,8 @@ export class NodePoolClient {
    * Changes a node pool's node count, its nodes' labels or its tags. Needs
    * `kubernetes.node_pool.update` on the node pool. The node pool is
    * `UPDATING` while its nodes are added, removed or labelled; the
-   * operation is done once it is `RUNNING` again.
+   * operation is done once it is `RUNNING` again, with every node registered
+   * in the cluster, or failed once it is `FAILED`.
    *
    * It answers with an operation to wait on, whose result is the NodePool.
    */
@@ -222,7 +223,11 @@ export interface NodePool {
   nodeTaints?: NodeTaint[];
   /** Where the node pool is in its lifecycle. */
   state?: NodePool_State;
-  /** Why the node pool is `FAILED`; empty otherwise. */
+  /**
+   * Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`,
+   * how many of its nodes aren't registered in the cluster yet, when any
+   * aren't. Empty otherwise.
+   */
   stateReason?: string;
   /**
    * Labels of your own, at most 50. The `origin:name` tag is the name the
@@ -244,19 +249,24 @@ export interface NodePool {
 export const NodePool_State = {
   /** Not set. */
   STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
-  /** Its first nodes are being launched. */
+  /**
+   * Its first nodes are being launched, or haven't all registered in the
+   * cluster yet; `stateReason` says how many are missing.
+   */
   PROVISIONING: "PROVISIONING",
-  /** It has its node count, and its nodes are in the cluster. */
+  /** It has its node count, and its nodes have registered in the cluster. */
   RUNNING: "RUNNING",
   /**
    * Nodes are being added, removed or labelled; the nodes it keeps go on
-   * running workloads.
+   * running workloads. `stateReason` says how many aren't registered in
+   * the cluster yet.
    */
   UPDATING: "UPDATING",
   /** Being deleted. */
   DELETING: "DELETING",
   /**
-   * Its nodes couldn't be launched or removed; `stateReason` says why.
+   * Its nodes couldn't be launched or removed, or 3 in a row didn't join
+   * the cluster within 20 minutes of their launch; `stateReason` says why.
    * It can be deleted again.
    */
   FAILED: "FAILED",

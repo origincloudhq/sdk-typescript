@@ -211,8 +211,11 @@ export class ClusterClient {
    * to the group the cluster binds node registration to, and to no other.
    *
    * An instance whose call was answered but that didn't join, because the
-   * answer was lost or its boot failed after it, can't get another token:
-   * replace the instance. Its node pool doesn't replace it on its own.
+   * answer was lost or its boot failed after it, can't get another token.
+   * Its node pool replaces it: an instance whose node isn't registered in
+   * the cluster within 20 minutes of its launch is terminated, and a new one
+   * is launched in its place. After 3 failed joins in a row the node pool is
+   * `FAILED`, and no more are launched.
    */
   async generateNodeJoinToken(request: GenerateNodeJoinTokenRequest, options?: CallOptions): Promise<GenerateNodeJoinTokenResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kubernetes"]);
