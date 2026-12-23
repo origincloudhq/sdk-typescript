@@ -109,11 +109,20 @@ export class NodePoolClient {
   }
 
   /**
-   * Changes a node pool's node count, its nodes' labels or its tags. Needs
-   * `kubernetes.node_pool.update` on the node pool. The node pool is
-   * `UPDATING` while its nodes are added, removed or labelled; the
-   * operation is done once it is `RUNNING` again, with every node registered
-   * in the cluster, or failed once it is `FAILED`.
+   * Changes a node pool's Kubernetes version, its node count, its nodes'
+   * labels or its tags. Needs `kubernetes.node_pool.update` on the node pool.
+   * The node pool is `UPDATING` while its nodes are added, removed, labelled
+   * or upgraded; the operation is done once it is `RUNNING` again, with every
+   * node registered in the cluster, or failed once it is `FAILED`.
+   *
+   * A new `kubernetesVersion` upgrades the nodes one by one: a node of the
+   * new version is launched beyond the node count, and once it is ready in
+   * the cluster, one old node is drained and its instance deleted. When a
+   * drain takes longer than 15 minutes, a new node isn't ready in time or
+   * can't be launched, the upgrade pauses: the operation fails with
+   * `FAILED_PRECONDITION`, the node pool stays `UPDATING`, `stateReason`
+   * says what holds it up, and no further node is replaced. It goes on by
+   * itself once the cause is resolved. An upgrade can't be undone.
    *
    * It answers with an operation to wait on, whose result is the NodePool.
    */
@@ -226,7 +235,8 @@ export interface NodePool {
   /**
    * Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`,
    * how many of its nodes aren't registered in the cluster yet, when any
-   * aren't. Empty otherwise.
+   * aren't, and during an upgrade how many run the new version, or the node
+   * and the cause that pause it. Empty otherwise.
    */
   stateReason?: string;
   /**
@@ -250,6 +260,12 @@ export interface NodePool {
    * supports; a create with another is refused with `BAD_REQUEST`, and one
    * that is newer than the cluster's, or more than one minor version older,
    * with `FAILED_PRECONDITION`.
+   *
+   * An update to a newer one upgrades the nodes one by one, by one minor
+   * version at a time and up to the cluster's; an older one, one newer than
+   * the cluster's and one that skips a minor version are refused with
+   * `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version
+   * they are upgraded to.
    */
   kubernetesVersion?: string;
 }
@@ -266,9 +282,10 @@ export const NodePool_State = {
   /** It has its node count, and its nodes have registered in the cluster. */
   RUNNING: "RUNNING",
   /**
-   * Nodes are being added, removed or labelled; the nodes it keeps go on
-   * running workloads. `stateReason` says how many aren't registered in
-   * the cluster yet.
+   * Nodes are being added, removed, labelled or upgraded; the nodes it
+   * keeps go on running workloads. `stateReason` says how many aren't
+   * registered in the cluster yet, how far an upgrade is, or why it is
+   * paused.
    */
   UPDATING: "UPDATING",
   /** Being deleted. */
@@ -369,8 +386,9 @@ export interface UpdateNodePoolRequest {
   /** The node pool, by its name, with the fields to change. */
   nodePool?: NodePool;
   /**
-   * The fields to change: any of `nodeCount`, `nodeLabels` and `tags`.
-   * `*` is all three.
+   * The fields to change: any of `kubernetesVersion`, `nodeCount`,
+   * `nodeLabels` and `tags`. `*` is all four, but leaves the version as it
+   * is when `nodePool` has none.
    */
   updateMask?: string;
   /**
