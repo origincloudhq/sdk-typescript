@@ -113,14 +113,13 @@ export class KeyClient {
   }
 
   /**
-   * Enables or disables a key, or changes its tags: `state` and `tags` are
+   * Enables or disables a key, or changes its tags. `state` and `tags` are
    * the fields it changes. A disabled key refuses every operation but
    * GetPublicKey with `CONFLICT` until it is enabled again. Setting the
    * state or the tags the key has already succeeds and changes nothing. A
    * deleted key can't be changed: undelete it first. A key the platform
    * manages (`platformManaged`) is refused with `FORBIDDEN`, even when the
-   * request would change nothing. Needs
-   * `kms.key.update` on the key.
+   * request would change nothing. Needs `kms.key.update` on the key.
    */
   async updateKey(request: UpdateKeyRequest, options?: CallOptions): Promise<Key> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -140,7 +139,7 @@ export class KeyClient {
   }
 
   /**
-   * Deletes a key: it becomes `DELETED` at once, refuses every operation
+   * Deletes a key. It becomes `DELETED` at once, refuses every operation
    * but GetPublicKey, and its material is destroyed at `purgeTime`, after
    * `destroyDelay`. Until then UndeleteKey restores it, disabled. After it,
    * nothing it encrypted can ever be decrypted again. Deleting a deleted key
@@ -164,7 +163,7 @@ export class KeyClient {
   }
 
   /**
-   * Restores a deleted key whose material isn't destroyed yet: it becomes
+   * Restores a deleted key whose material isn't destroyed yet. It becomes
    * `DISABLED`, to be enabled with UpdateKey. Refused with `CONFLICT` for a
    * key that isn't deleted, or whose `purgeTime` has passed, and with
    * `FORBIDDEN` for a key the platform manages. Needs `kms.key.undelete` on
@@ -187,7 +186,7 @@ export class KeyClient {
   }
 
   /**
-   * Adds a new version to a key and makes it the primary: new ciphertexts
+   * Adds a new version to a key and makes it the primary. New ciphertexts
    * and signatures use it, and every earlier version still decrypts and
    * its public key stays readable. Refused with `CONFLICT` for a key that
    * isn't enabled, and with `FORBIDDEN` for a key the platform manages.
@@ -210,8 +209,8 @@ export class KeyClient {
   }
 
   /**
-   * Retires an encryption context on a key the platform manages, for good:
-   * from then on every zone refuses Encrypt, Decrypt and GenerateDataKey
+   * Retires an encryption context on a key the platform manages, for good.
+   * From then on every zone refuses Encrypt, Decrypt and GenerateDataKey
    * under exactly that context, and the making, renewal and use of a grant
    * constrained to it, each with `FORBIDDEN`. A ciphertext made under it,
    * wherever a copy of it is kept, never decrypts again. Only the platform
@@ -239,12 +238,12 @@ export class KeyClient {
   }
 
   /**
-   * Encrypts up to 64 KiB with an `ENCRYPT_DECRYPT` key's primary version,
-   * bound to the encryption context. For more data, encrypt it yourself
-   * with a data key from GenerateDataKey. Refused with `CONFLICT` for a key
-   * that isn't enabled, with `BAD_REQUEST` for a signing key, and with
-   * `FORBIDDEN` under a context retired on the key. Needs `kms.key.encrypt`
-   * on the key.
+   * Encrypts up to 64 KiB with an `ENCRYPT_DECRYPT` key. The key's primary
+   * version encrypts, and the ciphertext is bound to the encryption context.
+   * For more data, encrypt it yourself with a data key from GenerateDataKey.
+   * Refused with `CONFLICT` for a key that isn't enabled, with `BAD_REQUEST`
+   * for a signing key, and with `FORBIDDEN` under a context retired on the
+   * key. Needs `kms.key.encrypt` on the key.
    */
   async encrypt(request: EncryptRequest, options?: CallOptions): Promise<EncryptResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -261,12 +260,12 @@ export class KeyClient {
   }
 
   /**
-   * Decrypts a ciphertext Encrypt or GenerateDataKey made with this key,
-   * given the same encryption context. Refused with `BAD_REQUEST` for a
-   * ciphertext that doesn't decrypt under this key and context, with
-   * `CONFLICT` for a key that isn't enabled, and with `FORBIDDEN` under a
-   * context retired on the key, whatever the ciphertext. Needs
-   * `kms.key.decrypt` on the key.
+   * Decrypts a ciphertext Encrypt or GenerateDataKey made with this key. It
+   * takes the same encryption context the ciphertext was made with. Refused
+   * with `BAD_REQUEST` for a ciphertext that doesn't decrypt under this key
+   * and context, with `CONFLICT` for a key that isn't enabled, and with
+   * `FORBIDDEN` under a context retired on the key, whatever the ciphertext.
+   * Needs `kms.key.decrypt` on the key.
    */
   async decrypt(request: DecryptRequest, options?: CallOptions): Promise<DecryptResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -283,11 +282,11 @@ export class KeyClient {
   }
 
   /**
-   * Returns a new random 256-bit data key, in plaintext and encrypted under
-   * an `ENCRYPT_DECRYPT` key's primary version with the encryption context.
-   * Encrypt your data with the plaintext, keep only the ciphertext beside
-   * it, and recover the data key with Decrypt when you need it. Refused
-   * with `FORBIDDEN` under a context retired on the key. Needs
+   * Returns a new random 256-bit data key, in plaintext and encrypted. An
+   * `ENCRYPT_DECRYPT` key's primary version encrypts it, with the encryption
+   * context. Encrypt your data with the plaintext, keep only the ciphertext
+   * beside it, and recover the data key with Decrypt when you need it.
+   * Refused with `FORBIDDEN` under a context retired on the key. Needs
    * `kms.key.generate_data_key` on the key.
    */
   async generateDataKey(request: GenerateDataKeyRequest, options?: CallOptions): Promise<GenerateDataKeyResponse> {
@@ -305,11 +304,11 @@ export class KeyClient {
   }
 
   /**
-   * Signs up to 64 KiB with a signing key's primary version, or the
-   * version `keyVersion` names. ECDSA hashes
-   * the data with SHA-256 itself: send the data, not a digest. Refused with
-   * `CONFLICT` for a key that isn't enabled, and with `BAD_REQUEST` for an
-   * `ENCRYPT_DECRYPT` key. Needs `kms.key.sign` on the key.
+   * Signs up to 64 KiB with a signing key. The key's primary version signs,
+   * or the version `keyVersion` names. ECDSA hashes the data with SHA-256
+   * itself: send the data, not a digest. Refused with `CONFLICT` for a key
+   * that isn't enabled, and with `BAD_REQUEST` for an `ENCRYPT_DECRYPT` key.
+   * Needs `kms.key.sign` on the key.
    */
   async sign(request: SignRequest, options?: CallOptions): Promise<SignResponse> {
     const n0 = this.service.relativeName("name", request.name, ["kms"]);
@@ -594,7 +593,7 @@ export interface EncryptResponse {
 export interface DecryptRequest {
   /** The key the ciphertext was made with. */
   name?: string;
-  /** What Encrypt or GenerateDataKey returned as `ciphertext`. */
+  /** The ciphertext Encrypt or GenerateDataKey returned. */
   ciphertext?: string;
   /** The encryption context the ciphertext was made with. */
   encryptionContext?: Record<string, string>;
@@ -636,13 +635,12 @@ export interface SignRequest {
   /** The data to sign, at most 64 KiB. */
   data?: string;
   /**
-   * The full name of the version of `name` to sign with,
-   * `//kms.origincloudapis.eu/{name}/versions/{version}`.
-   * Without it, the key's primary version signs. Name it when the
-   * signature's verifiers must know the version before the signature
-   * exists, for example a token whose header names its key: the primary
-   * can change between reading it and signing. Refused with `BAD_REQUEST`
-   * for a version of another key or a destroyed version.
+   * The version of the key to sign with. Without it, the key's primary
+   * version signs. GetKey returns the full name of each version. Name one
+   * when the signature's verifiers must know the version before the
+   * signature exists, for example a token whose header names its key: the
+   * primary can change between reading it and signing. Refused with
+   * `BAD_REQUEST` for a version of another key or a destroyed version.
    */
   keyVersion?: string;
 }
@@ -660,9 +658,6 @@ export interface SignResponse {
 
 /** The request for GetPublicKey. */
 export interface GetPublicKeyRequest {
-  /**
-   * The public key to return: a key version's name followed by
-   * `/publicKey`.
-   */
+  /** The public key to return: that of a key version. */
   name?: string;
 }
