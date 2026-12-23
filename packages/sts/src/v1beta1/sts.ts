@@ -53,7 +53,8 @@ export interface AssumeServiceAccountRequest {
   oidcToken?: string;
   /**
    * The full name of the service account to assume,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. Only
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+   * or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. Only
    * its federated credentials are considered. Without it, any service
    * account's credential that trusts the token is.
    */
@@ -83,7 +84,8 @@ export interface AssumeServiceAccountResponse {
   expireTime?: string;
   /**
    * The full name of the service account assumed,
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`
+   * or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
    */
   serviceAccount?: string;
   /**

@@ -284,6 +284,7 @@ export interface LaunchTemplate {
    * The principal that created the launch template, by its full name on
    * iam: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * or a platform service agent's or service's name when the platform did.
    */
   creator?: string;
