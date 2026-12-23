@@ -243,6 +243,15 @@ export interface NodePool {
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
    */
   creator?: string;
+  /**
+   * The Kubernetes minor version the nodes run, `{major}.{minor}` such as
+   * `1.31`: the cluster's `kubernetesVersion`, or the minor version before
+   * it. The cluster's when left empty at creation. It must be one the region
+   * supports; a create with another is refused with `BAD_REQUEST`, and one
+   * that is newer than the cluster's, or more than one minor version older,
+   * with `FAILED_PRECONDITION`.
+   */
+  kubernetesVersion?: string;
 }
 
 /** Where the node pool is in its lifecycle. */
