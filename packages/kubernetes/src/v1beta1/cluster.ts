@@ -17,8 +17,8 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
 /**
  * Calls ClusterService.
  *
- * Kubernetes clusters: creating, reading, listing, tagging and deleting
- * them.
+ * Kubernetes clusters: creating, reading, listing, tagging, upgrading and
+ * deleting them.
  */
 export class ClusterClient {
   /**
@@ -108,10 +108,20 @@ export class ClusterClient {
   }
 
   /**
-   * Changes a cluster's tags, its endpoint allow-list, or both. Needs
-   * `kubernetes.cluster.update` on the cluster. The cluster answers with
-   * the change at once. A `DELETING` cluster changes no more, and a
-   * `FAILED` one keeps its endpoint allow-list.
+   * Changes a cluster's tags, its endpoint allow-list, its Kubernetes
+   * version, or any of them together. Needs `kubernetes.cluster.update` on
+   * the cluster. The cluster answers with the change at once. A `DELETING`
+   * cluster changes no more, and a `FAILED` one keeps its endpoint
+   * allow-list.
+   *
+   * A new `kubernetesVersion` upgrades the control plane: the cluster is
+   * `UPDATING`, its API answering, until all of the control plane runs the
+   * new version, then `RUNNING`. An upgrade goes to the next minor version
+   * only, and can't be undone. It is refused with `FAILED_PRECONDITION` for
+   * a version that skips a minor version or is older than the cluster's,
+   * for a cluster that isn't `RUNNING`, and while a node pool runs a version
+   * older than the cluster's: upgrade the control plane first, then each
+   * node pool, before the next upgrade. The nodes keep their version.
    */
   async updateCluster(request: UpdateClusterRequest, options?: CallOptions): Promise<Cluster> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -241,15 +251,18 @@ export interface Cluster {
   name?: string;
   /**
    * The Kubernetes minor version the control plane runs, `{major}.{minor}`
-   * such as `1.31`. It must be one the region supports; a create with another
-   * is refused with `BAD_REQUEST`.
+   * such as `1.31`. It must be one the region supports; another is refused
+   * with `BAD_REQUEST`. An update to the next minor version upgrades the
+   * control plane: this is the new version at once, and while the cluster
+   * is `UPDATING` its API may still serve the one before. The version the
+   * cluster has already changes nothing.
    */
   kubernetesVersion?: string;
   /** Where the cluster is in its lifecycle. */
   state?: Cluster_State;
   /**
    * Why the cluster is `FAILED`, why the change an `UPDATING` cluster is
-   * making was refused, or how far a `DELETING` cluster's delete has got;
+   * making was refused or takes long, or how far a `DELETING` cluster's delete has got;
    * empty otherwise.
    */
   stateReason?: string;
@@ -300,10 +313,11 @@ export const Cluster_State = {
   /** Its API answers at `endpoint`. */
   RUNNING: "RUNNING",
   /**
-   * A change to its control plane is under way, such as a new
-   * `endpointAllowList` being applied to its endpoint; its API keeps
-   * answering. If the change was refused, `stateReason` says why while
-   * it is tried again.
+   * A change to its control plane is under way: an upgrade to a new
+   * `kubernetesVersion`, a new `endpointAllowList` being applied to
+   * its endpoint, or both; its API keeps answering. If the change was
+   * refused, or an upgrade takes long, `stateReason` says why while it
+   * is tried again.
    */
   UPDATING: "UPDATING",
   /**
@@ -370,8 +384,9 @@ export interface UpdateClusterRequest {
   /** The cluster, by its name, with the fields to change. */
   cluster?: Cluster;
   /**
-   * The fields to change: `tags`, `endpointAllowList`, or both; `*` is
-   * both. Each is replaced whole.
+   * The fields to change: any of `tags`, `endpointAllowList` and
+   * `kubernetesVersion`; `*` is all three, but for an empty
+   * `kubernetesVersion`, which it leaves as it is. Each is replaced whole.
    */
   updateMask?: string;
   /**
