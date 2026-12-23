@@ -204,7 +204,10 @@ export interface Volume {
   state?: Volume_State;
   /** Why the volume is in `ERROR`; empty otherwise. */
   stateReason?: string;
-  /** When `state` is `IN_USE`, the id of the volume attachment holding it. */
+  /**
+   * When `state` is `IN_USE`, the full name of the volume attachment holding
+   * it, a child of the instance it is attached to.
+   */
   attachment?: string;
   /** Where the last resize is. */
   resizeState?: Volume_ResizeState;
