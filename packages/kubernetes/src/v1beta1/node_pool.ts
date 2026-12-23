@@ -249,8 +249,9 @@ export interface NodePool {
   createTime?: string;
   /**
    * The principal that created the node pool, by its full name on iam:
-   * `//iam.origincloudapis.eu/users/{user}`, or
-   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+   * `//iam.origincloudapis.eu/users/{user}`,
+   * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
    */
   creator?: string;
   /**

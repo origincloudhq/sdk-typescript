@@ -47,6 +47,8 @@ import {
  *   account, which must exist and be enabled.
  * - `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`:
  *   one of the organization's own service accounts.
+ * - `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`:
+ *   a service account of one of the organization's projects.
  * - `//iam.origincloudapis.eu/serviceAgents/{service_agent}`: a platform
  *   service agent, such as `//iam.origincloudapis.eu/serviceAgents/compute`.
  *   A service agent is the identity one of the platform's services acts as
@@ -390,6 +392,8 @@ export interface RoleBinding {
    * `//iam.origincloudapis.eu/users/{user}`, one of the organization's
    * service accounts,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * one of its projects' service accounts,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * or a platform service agent,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending
    * binding's member is `user:{email}`, the address it was granted to,
@@ -409,6 +413,7 @@ export interface RoleBinding {
   /**
    * The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform
    * service agent, or `//iam.origincloudapis.eu/services/{service}` for a
    * change the platform made itself.

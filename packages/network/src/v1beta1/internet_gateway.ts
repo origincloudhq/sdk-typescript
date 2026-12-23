@@ -170,6 +170,7 @@ export interface InternetGateway {
    * The principal that created the internet gateway, by its full name on iam:
    * `//iam.origincloudapis.eu/users/{user}`,
    * `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+   * `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`,
    * or a platform service agent's or service's name when the platform did.
    */
   creator?: string;
