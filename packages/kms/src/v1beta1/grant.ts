@@ -35,7 +35,7 @@ export class GrantClient {
   }
 
   /**
-   * Returns a grant that hasn't expired; an expired one is `NOT_FOUND`. A
+   * Returns a grant that hasn't expired. An expired one is `NOT_FOUND`. A
    * grant made moments ago may be refused with `SERVICE_UNAVAILABLE`,
    * retryable, until its zone's change arrives. Needs `kms.grant.get` on
    * the key.
@@ -90,7 +90,7 @@ export class GrantClient {
   }
 
   /**
-   * Makes a grant on an `ENCRYPT_DECRYPT` key for one host, refused with
+   * Makes a grant on an `ENCRYPT_DECRYPT` key for one host. Refused with
    * `BAD_REQUEST` for a key of another purpose, a host that isn't one of
    * the region's, an empty encryption context, or a `ttl` outside 1 to 60
    * minutes, with `CONFLICT` for a key that isn't enabled, and with
@@ -135,7 +135,7 @@ export class GrantClient {
   }
 
   /**
-   * Ends a grant before it expires: from then on it opens nothing. Needs
+   * Ends a grant before it expires. From then on it opens nothing. Needs
    * `kms.grant.delete` on the key.
    */
   async deleteGrant(request: DeleteGrantRequest, options?: CallOptions): Promise<Empty> {
