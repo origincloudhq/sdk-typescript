@@ -17,7 +17,7 @@ import {
  * Buckets: creating, reading, listing and deleting them, switching
  * whether they accept HMAC keys and whether their objects are public,
  * configuring their static website, and reading and setting their
- * versioning.
+ * versioning and the default retention of those with object lock.
  */
 export class ObjectStorageClient {
   /**
@@ -293,6 +293,71 @@ export class ObjectStorageClient {
       options,
     );
   }
+
+  /**
+   * Returns the default retention of a bucket with object lock, read from
+   * the bucket's storage at the time of the call. `mode` is
+   * `MODE_UNSPECIFIED` and `days` and `years` are unset when it has none,
+   * as for a bucket without object lock. Needs
+   * `objectstorage.bucket.get_default_retention` on the bucket. A bucket
+   * that doesn't exist, or was deleted, is refused with `NOT_FOUND`. If the
+   * bucket's storage can't be asked now, the call is refused with
+   * `UNAVAILABLE`, to be retried.
+   */
+  async getBucketDefaultRetention(request: GetBucketDefaultRetentionRequest, options?: CallOptions): Promise<BucketDefaultRetention> {
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*/defaultRetention");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<BucketDefaultRetention>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}`,
+        query: query(request, ["name"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
+   * Sets the default retention of a bucket with object lock, or removes it,
+   * and returns it as it stands after. Give `mode` and one of `days` and
+   * `years` to set it, or none of the three to remove it. It replaces the
+   * one the bucket had. Setting what the bucket has already succeeds and
+   * changes nothing.
+   *
+   * A default retention applies to the object versions written after it was
+   * set. Versions written before keep the retention they have, or have
+   * none: changing or removing the default doesn't shorten, extend or lift
+   * it.
+   *
+   * A bucket created without object lock is refused with
+   * `FAILED_PRECONDITION`: object lock can only be enabled when a bucket is
+   * created. So is a bucket the platform blocked for abuse (`blocked`). A
+   * mode without a period, a period without a mode, both `days` and
+   * `years`, and a period below 1 or above the maximum are refused with
+   * `BAD_REQUEST`. A bucket that doesn't exist, or was deleted, is refused
+   * with `NOT_FOUND`. A bucket whose storage is still being set up
+   * (`CREATING`), or whose storage can't be asked now, is refused with
+   * `UNAVAILABLE`, to be retried. Needs
+   * `objectstorage.bucket.set_default_retention` on the bucket, a
+   * permission of its own.
+   */
+  async setBucketDefaultRetention(request: SetBucketDefaultRetentionRequest, options?: CallOptions): Promise<BucketDefaultRetention> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["objectstorage"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/buckets/*/defaultRetention");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<BucketDefaultRetention>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:set`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+  }
 }
 
 /**
@@ -387,6 +452,14 @@ export interface Bucket {
    * state.
    */
   stateReason?: string;
+  /**
+   * Whether the bucket has object lock, which keeps object versions from
+   * being deleted or overwritten while a retention holds them. Set when the
+   * bucket is created, and never changed after: a bucket without it can't
+   * be given it, nor one with it lose it. A bucket with object lock has
+   * versioning enabled from the start, and it can't be suspended.
+   */
+  objectLockEnabled?: boolean;
 }
 
 /** Whether a bucket accepts requests signed with an HMAC key. */
@@ -516,6 +589,57 @@ export const BucketVersioning_Status = {
 /** A bucket's versioning status, as S3 names it. */
 export type BucketVersioning_Status = (typeof BucketVersioning_Status)[keyof typeof BucketVersioning_Status];
 
+/**
+ * The default retention of a bucket with object lock: how long an object
+ * version written without a retention of its own is kept from being deleted
+ * or overwritten. It is held by the bucket's storage. Either `mode` and one
+ * of `days` and `years` are set, or the bucket has no default retention and
+ * none of them is.
+ *
+ * Retention holds against requests on the bucket and its objects. It
+ * doesn't hold against the end of the organization: deleting it erases its
+ * buckets and their objects, retained versions included.
+ */
+export interface BucketDefaultRetention {
+  /**
+   * The default retention's resource name,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+   */
+  name?: string;
+  /** How firmly the retention holds. */
+  mode?: BucketDefaultRetention_Mode;
+  /**
+   * How many days a version is retained from its write; unset when the
+   * period is in years.
+   */
+  days?: number;
+  /**
+   * How many years a version is retained from its write; unset when the
+   * period is in days.
+   */
+  years?: number;
+}
+
+/** How firmly a retention holds, as S3 names it. */
+export const BucketDefaultRetention_Mode = {
+  /** Not set: the bucket has no default retention. */
+  MODE_UNSPECIFIED: "MODE_UNSPECIFIED",
+  /**
+   * The version is kept until its retention ends, unless a caller who may
+   * bypass governance retention ends it early.
+   */
+  GOVERNANCE: "GOVERNANCE",
+  /**
+   * The version is kept until its retention ends. No S3 request can
+   * shorten or remove the retention, or delete the version before,
+   * whatever role its caller has.
+   */
+  COMPLIANCE: "COMPLIANCE",
+} as const;
+
+/** How firmly a retention holds, as S3 names it. */
+export type BucketDefaultRetention_Mode = (typeof BucketDefaultRetention_Mode)[keyof typeof BucketDefaultRetention_Mode];
+
 /** The request for GetBucket. */
 export interface GetBucketRequest {
   /** The bucket to return. */
@@ -586,7 +710,10 @@ export interface CreateBucketRequest {
    * can take it. The name can't be changed.
    */
   bucketId?: string;
-  /** The bucket to create: optionally its tags. */
+  /**
+   * The bucket to create: optionally its tags, and `objectLockEnabled` to
+   * create it with object lock, which can't be changed later.
+   */
   bucket?: Bucket;
   /**
    * A UUID; a repeat with the same id within a day returns the bucket the
@@ -681,6 +808,44 @@ export interface SetBucketVersioningRequest {
   /**
    * A UUID; a repeat with the same id within a day returns the versioning
    * as the first request left it instead of setting it again.
+   */
+  requestId?: string;
+}
+
+/** The request for GetBucketDefaultRetention. */
+export interface GetBucketDefaultRetentionRequest {
+  /**
+   * The default retention to return,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+   */
+  name?: string;
+}
+
+/** The request for SetBucketDefaultRetention. */
+export interface SetBucketDefaultRetentionRequest {
+  /**
+   * The default retention to set or remove,
+   * `projects/{project}/regions/{region}/buckets/{bucket}/defaultRetention`.
+   */
+  name?: string;
+  /**
+   * How firmly the retention holds. Required with `days` or `years`; unset,
+   * with neither of them, removes the bucket's default retention.
+   */
+  mode?: BucketDefaultRetention_Mode;
+  /**
+   * How many days to retain a version from its write, 1 to 36500. Can't be
+   * set together with `years`.
+   */
+  days?: number;
+  /**
+   * How many years to retain a version from its write, 1 to 100. Can't be
+   * set together with `days`.
+   */
+  years?: number;
+  /**
+   * A UUID; a repeat with the same id within a day returns the default
+   * retention as the first request left it instead of setting it again.
    */
   requestId?: string;
 }
