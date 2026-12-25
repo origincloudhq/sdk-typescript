@@ -6,25 +6,28 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
 /**
  * Calls MetricService.
  *
- * The metrics the platform collects for a project's compute instances,
- * health checks, volumes, network interfaces, network load balancers and
- * Object Storage buckets, and the list of them: CPU time, a health check's
- * history, network traffic, volume reads and writes, a load balancer's
- * connections, bytes and targets' health, and a bucket's requests, traffic
- * and stored bytes.
+ * The metrics the platform collects for a project's compute instances, health
+ * checks, volumes, network interfaces, network load balancers and Object
+ * Storage buckets, and the list of them: CPU time, a health check's history, a
+ * burst instance's CPU credits, network traffic, volume reads and writes, a
+ * load balancer's connections, bytes and targets' health, and a bucket's
+ * requests, traffic and stored bytes.
  *
- * A metric is named `{service host}/{resource type}/{counter}`, such as
+ * A metric is named `{service host}/{resource type}/{measure}`, such as
  * `network.origincloudapis.eu/network_load_balancer/new_connections`: the
  * host of the service that owns the resource the metric describes, that
- * resource's kind in snake_case, and what is counted. Every metric is a
- * counter, a running total that grows while the instance runs. A query
- * never returns the raw total: for each period of the window it asks for,
- * it returns the counter's average per-second increase over the period
- * (`RATE`) or its total increase (`INCREASE`), and each series names the
- * unit its values are in for the statistic asked, such as `bytes/s` under
- * `RATE` and `bytes` under `INCREASE`. The platform collects a value
- * for each counter every 30 seconds while the instance runs, and keeps the
- * values for 90 days. A volume or a network interface is measured through
+ * resource's kind in snake_case, and what is measured. A metric is a counter
+ * or a gauge. A counter is a running total that grows while the instance
+ * runs. A query never returns the raw total: for each period of the window
+ * it asks for, it returns the counter's average per-second increase over the
+ * period (`RATE`) or its total increase (`INCREASE`). A gauge is a level
+ * that rises and falls, such as a burst instance's CPU credit balance: a
+ * query returns the mean (`MEAN`), the lowest (`MIN`) or the highest (`MAX`)
+ * of the values collected in each period. Each series names the unit its
+ * values are in for the statistic asked, such as `bytes/s` under `RATE` and
+ * `bytes` under `INCREASE`. The platform collects a value for each metric
+ * every 30 seconds while the instance runs, and keeps the values for 90
+ * days. A volume or a network interface is measured through
  * the instance it is attached to, so it has values only while attached to a
  * running instance.
  *
@@ -103,13 +106,14 @@ export class MetricClient {
   }
 
   /**
-   * Returns a project's busiest resources of one kind for a metric, each
-   * with its time series, and the project's total, such as the 5 instances
-   * that used the most CPU time and the CPU time of all its instances. The
-   * resources are ranked by the metric's increase over the whole window,
-   * highest first. The kinds are compute instances, network interfaces and
-   * volumes: the metric's kind. Needs `observability.metric.get` on the
-   * project; holding it on some of the project's resources isn't enough.
+   * Returns a project's busiest resources of one kind for a metric, each with
+   * its time series, and the project's total, such as the 5 instances that used
+   * the most CPU time and the CPU time of all its instances. The resources are
+   * ranked by the metric over the whole window, a counter by its increase and a
+   * gauge by the statistic asked, highest first. The kinds are compute
+   * instances, network interfaces and volumes: the metric's kind. Needs
+   * `observability.metric.get` on the project; holding it on some of the
+   * project's resources isn't enough.
    *
    * Only the series that name their resource by its full name are read: the
    * values collected before resources were named that way aren't ranked or
@@ -228,12 +232,17 @@ export interface QueryTimeSeriesRequest {
    * `INVALID_ARGUMENT`. The window has its length divided by the period,
    * rounded down, periods. The points are this far apart, and each covers
    * the period that ends at it. A value is collected every 30 seconds, so a
-   * period under 60 seconds often holds none and has no point. A point is
-   * the counter's exact change over its period, so a short one loses
+   * period under 60 seconds often holds none and has no point. A counter's
+   * point is its exact change over its period, so a short one loses
    * nothing.
    */
   period?: string;
-  /** How each point is computed. */
+  /**
+   * How each point is computed. Every metric asked must be read with it, as
+   * its descriptor's `statistics` say: `RATE` or `INCREASE` on a gauge, or
+   * `MEAN`, `MIN` or `MAX` on a counter, is refused with `INVALID_ARGUMENT`,
+   * naming the metric. So a query asks for counters or for gauges, not both.
+   */
   statistic?: QueryTimeSeriesRequest_Statistic;
   /**
    * The label values to select, each `{label}={value}`, such as
@@ -255,7 +264,10 @@ export interface QueryTimeSeriesRequest {
   labelFilters?: string[];
 }
 
-/** How each point is computed from the counter over its period. */
+/**
+ * How each point is computed from the metric over its period. `RATE` and
+ * `INCREASE` read a counter; `MEAN`, `MIN` and `MAX` read a gauge.
+ */
 export const QueryTimeSeriesRequest_Statistic = {
   /** Not set. */
   STATISTIC_UNSPECIFIED: "STATISTIC_UNSPECIFIED",
@@ -272,9 +284,21 @@ export const QueryTimeSeriesRequest_Statistic = {
    * new value counts in full.
    */
   INCREASE: "INCREASE",
+  /**
+   * The mean of the values collected in the period, such as the average
+   * CPU credit balance.
+   */
+  MEAN: "MEAN",
+  /** The lowest value collected in the period. */
+  MIN: "MIN",
+  /** The highest value collected in the period. */
+  MAX: "MAX",
 } as const;
 
-/** How each point is computed from the counter over its period. */
+/**
+ * How each point is computed from the metric over its period. `RATE` and
+ * `INCREASE` read a counter; `MEAN`, `MIN` and `MAX` read a gauge.
+ */
 export type QueryTimeSeriesRequest_Statistic = (typeof QueryTimeSeriesRequest_Statistic)[keyof typeof QueryTimeSeriesRequest_Statistic];
 
 /** The response for QueryTimeSeries. */
@@ -296,16 +320,16 @@ export interface TimeSeries {
   /** The resource's full name, as asked. */
   resource?: string;
   /**
-   * The unit the points' values are in, for the statistic asked: the
-   * metric's descriptor's `unit` under `INCREASE`, its `rateUnit` under
-   * `RATE`. Under `INCREASE` it is `seconds`, `bytes`, `operations`,
-   * `connections`, `requests` or `byte_seconds`. Under `RATE` it is
-   * `bytes/s`, `operations/s`, `connections/s` or `requests/s` for a count
-   * per second; `bytes` for the average bytes stored; `vcpus` for the
+   * The unit the points' values are in, for the statistic asked: the metric's
+   * descriptor's `rateUnit` under `RATE`, its `unit` under every other. Under
+   * `MEAN`, `MIN` and `MAX` it is `credits`. Under `INCREASE` it is `seconds`,
+   * `bytes`, `operations`, `connections`, `requests` or `byte_seconds`. Under
+   * `RATE` it is `bytes/s`, `operations/s`, `connections/s` or `requests/s` for
+   * a count per second; `bytes` for the average bytes stored; `vcpus` for the
    * average number of busy vCPUs; `connections` for the average number of
-   * connections open at once; `targets` for the average number of healthy
-   * or unhealthy targets, from 0 to 1 on a single target; or `ratio` for a
-   * health check's share of the period, from 0 to 1.
+   * connections open at once; `targets` for the average number of healthy or
+   * unhealthy targets, from 0 to 1 on a single target; or `ratio` for a health
+   * check's share of the period, from 0 to 1.
    */
   unit?: string;
   /**
@@ -345,7 +369,10 @@ export interface QueryTopTimeSeriesRequest {
   endTime?: string;
   /** The length of each period, in whole seconds, as in QueryTimeSeries. */
   period?: string;
-  /** How each point, and each resource's `windowValue`, is computed. */
+  /**
+   * How each point, and each resource's `windowValue`, is computed. The
+   * metric must be read with it, as in QueryTimeSeries.
+   */
   statistic?: QueryTimeSeriesRequest_Statistic;
   /**
    * How many resources to return, 1 to 10; 0 means 5. A value outside 0 to
@@ -364,7 +391,8 @@ export interface QueryTopTimeSeriesResponse {
   ranked?: RankedTimeSeries[];
   /**
    * The sum over all the project's resources of the metric's kind, not
-   * only the ranked ones. Its `resource` is the project's full name,
+   * only the ranked ones, of the statistic asked: under `MIN` the sum of
+   * each resource's lowest value. Its `resource` is the project's full name,
    * `//resourcemanager.origincloudapis.eu/projects/{project}`. It has no
    * points when none of them has values in the window.
    */
@@ -383,7 +411,8 @@ export interface RankedTimeSeries {
   series?: TimeSeries;
   /**
    * The metric over the whole window: under `RATE` the average per-second
-   * increase over it, under `INCREASE` the total increase over it.
+   * increase over it, under `INCREASE` the total increase over it, and under
+   * `MEAN`, `MIN` or `MAX` the mean, lowest or highest value collected in it.
    */
   windowValue?: number;
 }
@@ -431,24 +460,24 @@ export interface ListMetricDescriptorsResponse {
 }
 
 /**
- * A metric a project can query: what it counts, in which unit, on which
+ * A metric a project can query: what it measures, in which unit, on which
  * resource types and with which statistics.
  */
 export interface MetricDescriptor {
   /**
-   * The metric's name, `{service host}/{resource type}/{counter}`, such as
+   * The metric's name, `{service host}/{resource type}/{measure}`, such as
    * `network.origincloudapis.eu/network_load_balancer/new_connections`: what
    * QueryTimeSeries takes in `metrics` and answers in each series' `metric`.
    */
   name?: string;
   /** The metric's name for people, such as `CPU time`. */
   displayName?: string;
-  /** What the metric counts, and how to read it. */
+  /** What the metric measures, and how to read it. */
   description?: string;
   /**
-   * The unit of the counter, which a series read with `INCREASE` is in:
-   * `seconds`, `bytes`, `operations`, `connections`, `requests` or
-   * `byte_seconds`.
+   * The unit of the metric's values, which a series read with any statistic
+   * but `RATE` is in: `seconds`, `bytes`, `operations`, `connections`,
+   * `requests` or `byte_seconds` for a counter, `credits` for a gauge.
    */
   unit?: string;
   /** How the metric's values behave over time. */
@@ -475,6 +504,7 @@ export interface MetricDescriptor {
    * counts: `vcpus`, busy vCPUs; `connections`, connections open at once;
    * `targets`, healthy or unhealthy targets, from 0 to 1 on a single
    * target; or `ratio`, a health check's share of the period, from 0 to 1.
+   * Empty for a gauge, which has no rate.
    */
   rateUnit?: string;
 }
@@ -489,6 +519,11 @@ export const MetricDescriptor_Kind = {
    * `INCREASE` over each period, never its raw total.
    */
   COUNTER: "COUNTER",
+  /**
+   * A level that rises and falls, such as a balance. A query reads its
+   * `MEAN`, `MIN` or `MAX` over each period.
+   */
+  GAUGE: "GAUGE",
 } as const;
 
 /** How a metric's values behave over time. */
