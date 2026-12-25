@@ -172,6 +172,18 @@ export interface InstanceType {
    * `DEDICATED` type.
    */
   launchCpuCredits?: string;
+  /**
+   * The most an instance of the type sends, and the most it receives, across
+   * all its network interfaces together, in megabits per second, whether the
+   * traffic stays in its VPC or not. Unset when the type states no limit.
+   */
+  networkBandwidthMbit?: number;
+  /**
+   * The rate an instance of the type can burst to above
+   * `networkBandwidthMbit`, in megabits per second. Unset when it can't
+   * burst.
+   */
+  networkBurstBandwidthMbit?: number;
 }
 
 /** How a type's vCPUs are allocated. */
