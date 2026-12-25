@@ -118,8 +118,14 @@ export interface InstanceType {
   displayName?: string;
   /** The hardware kind, such as `gp1`. */
   kind?: string;
-  /** How its vCPUs are allocated, such as `core`: dedicated and guaranteed. */
-  cpuAllocationMode?: string;
+  /**
+   * How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the
+   * instance's own, to use fully all the time. `BURST`: the instance is
+   * guaranteed `baselineCpuPercent` of each vCPU, and can use them fully
+   * while it has CPU credits. One credit is one vCPU used fully for one
+   * minute; without any left the instance is held to its baseline.
+   */
+  cpuAllocationMode?: InstanceType_CpuAllocationMode;
   /** The vCPUs an instance of the type has. */
   vcpu?: number;
   /** The memory an instance of the type has, in MiB. */
@@ -142,7 +148,53 @@ export interface InstanceType {
    * of the type keep running.
    */
   available?: boolean;
+  /**
+   * The share of each vCPU, in percent, that an instance of the type may use
+   * on average: using exactly this much spends CPU credits as fast as it
+   * earns them. Unset for a `DEDICATED` type.
+   */
+  baselineCpuPercent?: number;
+  /**
+   * The CPU credits an instance of the type earns per hour, for all its
+   * vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a
+   * `DEDICATED` type.
+   */
+  cpuCreditsPerHour?: string;
+  /**
+   * The most CPU credits an instance of the type can hold, as a decimal
+   * string; at the limit it earns no more until it spends some. Unset for a
+   * `DEDICATED` type.
+   */
+  maxCpuCredits?: string;
+  /**
+   * The CPU credits an instance of the type begins with each time it is
+   * started, at its launch or after a stop, as a decimal string. Unset for a
+   * `DEDICATED` type.
+   */
+  launchCpuCredits?: string;
 }
+
+/** How a type's vCPUs are allocated. */
+export const InstanceType_CpuAllocationMode = {
+  /** Not set. */
+  CPU_ALLOCATION_MODE_UNSPECIFIED: "CPU_ALLOCATION_MODE_UNSPECIFIED",
+  /**
+   * Every vCPU is the instance's own: it can use all of them fully, all
+   * the time.
+   */
+  DEDICATED: "DEDICATED",
+  /**
+   * The vCPUs are shared: the instance is guaranteed
+   * `baselineCpuPercent` of each, and can use them fully while it has
+   * CPU credits. One credit is one vCPU used fully for one minute. The
+   * instance earns credits all the time and spends them by using CPU;
+   * without any left it is held to its baseline.
+   */
+  BURST: "BURST",
+} as const;
+
+/** How a type's vCPUs are allocated. */
+export type InstanceType_CpuAllocationMode = (typeof InstanceType_CpuAllocationMode)[keyof typeof InstanceType_CpuAllocationMode];
 
 /**
  * A stable name for the current public image of an operating system
