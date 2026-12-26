@@ -154,7 +154,8 @@ export class InstanceClient {
   }
 
   /**
-   * Changes an instance's type, tags or service account. A new
+   * Changes an instance's type, tags, service account, shutdown behavior
+   * or serial console switch. A new
    * `instanceType` needs the
    * instance `STOPPED`, and is refused with `FAILED_PRECONDITION`
    * otherwise; it takes effect at the next start. A larger type is checked
@@ -448,7 +449,8 @@ export interface Instance {
   shutdownBehavior?: ShutdownBehavior;
   /**
    * The instance's version, which changes whenever its state, state
-   * reason, type, tags, service account or shutdown behavior does. Given
+   * reason, type, tags, service account, shutdown behavior or serial
+   * console switch does. Given
    * to UpdateInstance, the update is refused with `CONFLICT` unless the
    * instance is still this version: read it again and retry with the
    * current one. Left empty, the update applies to whatever version the
@@ -478,6 +480,15 @@ export interface Instance {
    * instance launched without a block.
    */
   imageConfigSchemaVersion?: number;
+  /**
+   * Whether interactive access to the instance's serial console is
+   * allowed: a second lock beside the permission to connect, off until it
+   * is switched on for the instance. Interactive access isn't available
+   * yet; until it is, this changes nothing but the instance's record.
+   * Changeable at any time before the instance is terminated, also while
+   * it runs, with no restart. False when left unset at launch.
+   */
+  serialConsoleEnabled?: boolean;
 }
 
 /** Where the instance is in its lifecycle. */
@@ -710,7 +721,8 @@ export interface LaunchInstanceRequest {
    * clear one. `image` or `imageFamily` replaces both of the version's,
    * `sizeGib` and `storageClass` of `bootVolume` each replace the
    * version's own, and `tags`, `networkInterfaces` and `localDisks`
-   * replace the version's whole.
+   * replace the version's whole. `serialConsoleEnabled` is the one field
+   * an override can clear: set to false, it replaces the version's true.
    */
   launchTemplateData?: LaunchTemplateData;
   /**
@@ -741,9 +753,10 @@ export interface UpdateInstanceRequest {
   instance?: Instance;
   /**
    * The fields to change: any of `instanceType`, `tags`,
-   * `serviceAccount` and `shutdownBehavior`. `*` is all four, so an empty
-   * `serviceAccount` under it removes the instance's, and an unspecified
-   * `shutdownBehavior` is `STOP`.
+   * `serviceAccount`, `shutdownBehavior` and `serialConsoleEnabled`.
+   * `*` is all five, so an empty `serviceAccount` under it removes the
+   * instance's, an unspecified `shutdownBehavior` is `STOP`, and an unset
+   * `serialConsoleEnabled` switches it off.
    */
   updateMask?: string;
   /**
