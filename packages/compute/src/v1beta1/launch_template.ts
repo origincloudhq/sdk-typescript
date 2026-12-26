@@ -537,6 +537,14 @@ export interface LaunchTemplateData {
    * template, a launch's own block replaces the version's whole.
    */
   imageConfig?: Record<string, unknown>;
+  /**
+   * Whether interactive access to the instance's serial console is
+   * allowed, as `Instance.serial_console_enabled` describes it.
+   * Interactive access isn't available yet. False when left unset. With a
+   * launch template, a launch that sets it, true or false, replaces the
+   * version's.
+   */
+  serialConsoleEnabled?: boolean;
 }
 
 /** A disk on the machine an instance runs on. */
