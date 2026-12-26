@@ -15,9 +15,10 @@ import {
  * Calls PlacementGroupService.
  *
  * Placement groups: instances of a project in one zone that the scheduler
- * places by the group's strategy. With `SPREAD_HOSTS`, no two instances of
- * a group run on the same host, so a host failure takes at most one of
- * them.
+ * places by the group's strategy. With `SPREAD_HOSTS`, a group's
+ * instances run on different hosts wherever hosts have room, so that a host
+ * failure takes as few of them as possible. A group is a preference: it
+ * never causes a launch or a start to be refused.
  */
 export class PlacementGroupClient {
   /**
@@ -176,9 +177,10 @@ export const PlacementGroup_Strategy = {
   /** Not set. A create that leaves the strategy unset is refused. */
   STRATEGY_UNSPECIFIED: "STRATEGY_UNSPECIFIED",
   /**
-   * No two instances of the group on the same host. A launch that can't
-   * be placed on a host holding no instance of the group is refused, never
-   * placed anyway.
+   * The group's instances on different hosts wherever one has room. Each
+   * is placed, among the hosts with room for it, on one holding the fewest
+   * other instances of the group: none where possible, beside another only
+   * when every host without one is full.
    */
   SPREAD_HOSTS: "SPREAD_HOSTS",
 } as const;
