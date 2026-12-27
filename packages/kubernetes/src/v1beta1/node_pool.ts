@@ -115,6 +115,13 @@ export class NodePoolClient {
    * or upgraded; the operation is done once it is `RUNNING` again, with every
    * node registered in the cluster, or failed once it is `FAILED`.
    *
+   * When a node can't be launched, for a quota or for missing capacity, or a
+   * new one fails, the operation fails with `FAILED_PRECONDITION`. The node
+   * pool stays `UPDATING` and keeps its nodes, `stateReason` names the
+   * cause, and the launch is tried again after a minute, then after longer
+   * each time, up to 15 minutes. Lower `nodeCount` to the nodes it has to
+   * stop asking for more.
+   *
    * A new `kubernetesVersion` upgrades the nodes one by one: a node of the
    * new version is launched beyond the node count, and once it is ready in
    * the cluster, one old node is drained and its instance deleted. When a
@@ -236,7 +243,8 @@ export interface NodePool {
    * Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`,
    * how many of its nodes aren't registered in the cluster yet, when any
    * aren't, and during an upgrade how many run the new version, or the node
-   * and the cause that pause it. Empty otherwise.
+   * and the cause that pause it. While its nodes can't be launched, the
+   * cause and when it is tried again. Empty otherwise.
    */
   stateReason?: string;
   /**
@@ -285,16 +293,17 @@ export const NodePool_State = {
   /**
    * Nodes are being added, removed, labelled or upgraded; the nodes it
    * keeps go on running workloads. `stateReason` says how many aren't
-   * registered in the cluster yet, how far an upgrade is, or why it is
-   * paused.
+   * registered in the cluster yet, how far an upgrade is, why it is
+   * paused, or why no node can be launched and when it is tried again.
    */
   UPDATING: "UPDATING",
   /** Being deleted. */
   DELETING: "DELETING",
   /**
-   * Its nodes couldn't be launched or removed, or 3 in a row didn't join
-   * the cluster within 20 minutes of their launch; `stateReason` says why.
-   * It can be deleted again.
+   * Its first nodes couldn't be launched, its nodes couldn't be removed,
+   * 3 in a row didn't join the cluster within 20 minutes of their launch,
+   * or the Kubernetes service agent lacks a role binding it needs;
+   * `stateReason` says why. It can be deleted again.
    */
   FAILED: "FAILED",
 } as const;
