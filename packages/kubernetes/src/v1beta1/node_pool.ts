@@ -132,6 +132,11 @@ export class NodePoolClient {
    * says what holds it up, and no further node is replaced. It goes on by
    * itself once the cause is resolved. An upgrade can't be undone.
    *
+   * While `upgrade` is set, running or paused, the cluster autoscaler doesn't
+   * scale the node pool. `autoscaling` can still be changed: the operation
+   * is done at once, and a node count outside a new minimum or maximum moves
+   * to the nearest of them once the upgrade is done.
+   *
    * It answers with an operation to wait on, whose result is the NodePool.
    */
   async updateNodePool(request: UpdateNodePoolRequest, options?: CallOptions): Promise<Operation<NodePool, OperationMetadata>> {
@@ -159,7 +164,8 @@ export class NodePoolClient {
    * off. Needs `kubernetes.node_pool.resize` on the node pool.
    *
    * It is refused with `FAILED_PRECONDITION`, and changes nothing, when
-   * autoscaling is off, when the node pool's count isn't
+   * autoscaling is off, while the node pool is being upgraded, also when the
+   * upgrade is paused, when the node pool's count isn't
    * `expectedNodeCount`, and when `nodeCount` is outside the minimum and
    * the maximum. Lowering the count only gives up nodes that aren't
    * launched yet: a count below the nodes the pool has launched is refused
@@ -368,6 +374,7 @@ export interface NodePool {
    *
    * Turning it on, or changing the minimum or the maximum, moves a count
    * outside them to the nearest of them, which launches or removes nodes.
+   * While the nodes are being upgraded, the count moves once that is done.
    * Turning it off, by an update whose mask names `autoscaling` without a
    * value for it, keeps the count as it is.
    *
@@ -376,6 +383,14 @@ export interface NodePool {
    * changes no node by itself.
    */
   autoscaling?: NodePool_Autoscaling;
+  /**
+   * Set while the nodes are being upgraded to `kubernetesVersion`, also
+   * while the upgrade is paused; not set otherwise. During an upgrade the
+   * pool may have one node more than its `nodeCount`, and the cluster
+   * autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are
+   * refused with `FAILED_PRECONDITION`.
+   */
+  upgrade?: NodePool_Upgrade;
 }
 
 /** Where the node pool is in its lifecycle. */
@@ -433,6 +448,28 @@ export interface NodePool_Autoscaling {
    */
   scaleDownUtilizationThresholdPercent?: number;
 }
+
+/** An upgrade of a node pool's nodes to its `kubernetesVersion`. */
+export interface NodePool_Upgrade {
+  /** Where the upgrade stands. */
+  state?: NodePool_Upgrade_State;
+}
+
+/** Where an upgrade stands. */
+export const NodePool_Upgrade_State = {
+  /** Not set. */
+  STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
+  /** The nodes of the version before are being replaced, one by one. */
+  RUNNING: "RUNNING",
+  /**
+   * Held up; the node pool's `stateReason` names the cause. It goes on
+   * by itself once the cause is resolved.
+   */
+  PAUSED: "PAUSED",
+} as const;
+
+/** Where an upgrade stands. */
+export type NodePool_Upgrade_State = (typeof NodePool_Upgrade_State)[keyof typeof NodePool_Upgrade_State];
 
 /**
  * A Kubernetes taint on a node: a workload is scheduled on the node, or
