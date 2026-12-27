@@ -17,8 +17,8 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
 /**
  * Calls NodePoolService.
  *
- * A cluster's node pools: creating, reading, listing, resizing, labelling
- * and deleting them.
+ * A cluster's node pools: creating, reading, listing, resizing, autoscaling,
+ * labelling and deleting them.
  */
 export class NodePoolClient {
   /**
@@ -109,8 +109,8 @@ export class NodePoolClient {
   }
 
   /**
-   * Changes a node pool's Kubernetes version, its node count, its nodes'
-   * labels or its tags. Needs `kubernetes.node_pool.update` on the node pool.
+   * Changes a node pool's Kubernetes version, its node count, its
+   * autoscaling, its nodes' labels or its tags. Needs `kubernetes.node_pool.update` on the node pool.
    * The node pool is `UPDATING` while its nodes are added, removed, labelled
    * or upgraded; the operation is done once it is `RUNNING` again, with every
    * node registered in the cluster, or failed once it is `FAILED`.
@@ -119,8 +119,9 @@ export class NodePoolClient {
    * new one fails, the operation fails with `FAILED_PRECONDITION`. The node
    * pool stays `UPDATING` and keeps its nodes, `stateReason` names the
    * cause, and the launch is tried again after a minute, then after longer
-   * each time, up to 15 minutes. Lower `nodeCount` to the nodes it has to
-   * stop asking for more.
+   * each time, up to 15 minutes. Lower `nodeCount`, or the maximum of its
+   * `autoscaling` when that is on, to the nodes it has to stop asking for
+   * more.
    *
    * A new `kubernetesVersion` upgrades the nodes one by one: a node of the
    * new version is launched beyond the node count, and once it is ready in
@@ -144,6 +145,42 @@ export class NodePoolClient {
         path: `/v1beta1/${p0}`,
         body: request.nodePool,
         query: query(request, ["nodePool.name", "nodePool"]),
+        idempotent: true,
+      },
+      options,
+    );
+    return new Operation<NodePool, OperationMetadata>(this.service, op, "origincloud.kubernetes.v1beta1.NodePool");
+  }
+
+  /**
+   * Changes the node count of a node pool whose `autoscaling` is on. This is
+   * the cluster autoscaler's method: to change the count yourself, change
+   * the minimum or the maximum with `UpdateNodePool`, or turn autoscaling
+   * off. Needs `kubernetes.node_pool.resize` on the node pool.
+   *
+   * It is refused with `FAILED_PRECONDITION`, and changes nothing, when
+   * autoscaling is off, when the node pool's count isn't
+   * `expectedNodeCount`, and when `nodeCount` is outside the minimum and
+   * the maximum. Lowering the count only gives up nodes that aren't
+   * launched yet: a count below the nodes the pool has launched is refused
+   * the same way, so this never removes a node.
+   *
+   * The operation is done once the node pool is `RUNNING` with its new
+   * count, or failed once it is `FAILED`, or with `FAILED_PRECONDITION` when
+   * a node can't be launched, as an update's.
+   *
+   * It answers with an operation to wait on, whose result is the NodePool.
+   */
+  async resizeNodePool(request: ResizeNodePoolRequest, options?: CallOptions): Promise<Operation<NodePool, OperationMetadata>> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["kubernetes"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/clusters/*/nodePools/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    const op = await this.service.call<LongrunningOperation>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:resize`,
+        body: request,
         idempotent: true,
       },
       options,
@@ -202,8 +239,13 @@ export interface NodePool {
    */
   instanceType?: string;
   /**
-   * How many nodes the pool keeps. 0 keeps the pool without nodes.
-   * Lowering it removes nodes; raising it launches more.
+   * How many nodes the pool keeps. 0, or left out, keeps the pool without
+   * nodes. Lowering it removes nodes; raising it launches more.
+   *
+   * While `autoscaling` is on, the count is the autoscaler's. It may be left
+   * out at creation, and one outside the minimum and the maximum is moved to
+   * the nearest of them. An update whose mask names it is refused with
+   * `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
    */
   nodeCount?: number;
   /**
@@ -277,6 +319,18 @@ export interface NodePool {
    * they are upgraded to.
    */
   kubernetesVersion?: string;
+  /**
+   * Set, the node pool's `nodeCount` belongs to the cluster autoscaler,
+   * which keeps it within this minimum and maximum. Left out, autoscaling is
+   * off and the count is yours. A negative value and a minimum above the
+   * maximum are refused with `BAD_REQUEST`.
+   *
+   * Turning it on, or changing the minimum or the maximum, moves a count
+   * outside them to the nearest of them, which launches or removes nodes.
+   * Turning it off, by an update whose mask names `autoscaling` without a
+   * value for it, keeps the count as it is.
+   */
+  autoscaling?: NodePool_Autoscaling;
 }
 
 /** Where the node pool is in its lifecycle. */
@@ -310,6 +364,14 @@ export const NodePool_State = {
 
 /** Where the node pool is in its lifecycle. */
 export type NodePool_State = (typeof NodePool_State)[keyof typeof NodePool_State];
+
+/** The bounds the cluster autoscaler keeps a node pool's node count within. */
+export interface NodePool_Autoscaling {
+  /** The fewest nodes the pool keeps, 0 or more. */
+  minNodeCount?: number;
+  /** The most nodes the pool keeps, at least `minNodeCount`. */
+  maxNodeCount?: number;
+}
 
 /**
  * A Kubernetes taint on a node: a workload is scheduled on the node, or
@@ -397,13 +459,37 @@ export interface UpdateNodePoolRequest {
   nodePool?: NodePool;
   /**
    * The fields to change: any of `kubernetesVersion`, `nodeCount`,
-   * `nodeLabels` and `tags`. `*` is all four, but leaves the version as it
-   * is when `nodePool` has none.
+   * `autoscaling`, `nodeLabels` and `tags`. `*` is all five, but leaves the
+   * version and the autoscaling as they are when `nodePool` has none, and
+   * the node count while autoscaling is on. To turn autoscaling off, name
+   * `autoscaling` and leave it out of `nodePool`.
    */
   updateMask?: string;
   /**
    * A UUID; a repeat with the same id returns the first request's
    * operation instead of changing the node pool again.
+   */
+  requestId?: string;
+}
+
+/** The request for ResizeNodePool. */
+export interface ResizeNodePoolRequest {
+  /** The node pool to resize. */
+  name?: string;
+  /**
+   * The node count to give the pool, within its autoscaling's minimum and
+   * maximum.
+   */
+  nodeCount?: number;
+  /**
+   * The node count the pool has now, as you last read it. If it has another,
+   * someone else changed it: the request is refused with
+   * `FAILED_PRECONDITION`. Read the node pool again and decide anew.
+   */
+  expectedNodeCount?: number;
+  /**
+   * A UUID; a repeat with the same id returns the first request's
+   * operation instead of resizing the node pool again.
    */
   requestId?: string;
 }
