@@ -329,6 +329,10 @@ export interface NodePool {
    * outside them to the nearest of them, which launches or removes nodes.
    * Turning it off, by an update whose mask names `autoscaling` without a
    * value for it, keeps the count as it is.
+   *
+   * An update replaces it whole: name every value you want to keep, as one
+   * left out goes back to its default. Changing only when a node is removed
+   * changes no node by itself.
    */
   autoscaling?: NodePool_Autoscaling;
 }
@@ -365,12 +369,28 @@ export const NodePool_State = {
 /** Where the node pool is in its lifecycle. */
 export type NodePool_State = (typeof NodePool_State)[keyof typeof NodePool_State];
 
-/** The bounds the cluster autoscaler keeps a node pool's node count within. */
+/**
+ * The bounds the cluster autoscaler keeps a node pool's node count within,
+ * and when it removes a node.
+ */
 export interface NodePool_Autoscaling {
   /** The fewest nodes the pool keeps, 0 or more. */
   minNodeCount?: number;
   /** The most nodes the pool keeps, at least `minNodeCount`. */
   maxNodeCount?: number;
+  /**
+   * How long a node must be unneeded before the autoscaler removes it, in
+   * whole seconds from 1 minute to 24 hours. 10 minutes when not set.
+   * Another value is refused with `BAD_REQUEST`.
+   */
+  scaleDownUnneededDuration?: string;
+  /**
+   * How little a node must be used to count as unneeded, in percent of its
+   * allocatable CPU and memory, 1 to 100: the Pods on it request less than
+   * this of each. 50 when not set. Another value is refused with
+   * `BAD_REQUEST`.
+   */
+  scaleDownUtilizationThresholdPercent?: number;
 }
 
 /**
