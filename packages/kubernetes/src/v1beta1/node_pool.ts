@@ -18,7 +18,7 @@ import type { OperationMetadata } from "../longrunning/v1beta1/operations.js";
  * Calls NodePoolService.
  *
  * A cluster's node pools: creating, reading, listing, resizing, autoscaling,
- * labelling and deleting them.
+ * labelling and deleting them, and removing nodes of your choice from them.
  */
 export class NodePoolClient {
   /**
@@ -180,6 +180,47 @@ export class NodePoolClient {
       {
         method: "POST",
         path: `/v1beta1/${p0}:resize`,
+        body: request,
+        idempotent: true,
+      },
+      options,
+    );
+    return new Operation<NodePool, OperationMetadata>(this.service, op, "origincloud.kubernetes.v1beta1.NodePool");
+  }
+
+  /**
+   * Removes the nodes you name from a node pool, and lowers its `nodeCount`
+   * by them: no node is launched in their place. Needs
+   * `kubernetes.node_pool.remove_nodes` on the node pool. To lower the count
+   * without choosing the nodes, update `nodeCount` instead.
+   *
+   * Each node is drained as in any scale-down, and its instance deleted. The
+   * node pool is `UPDATING` meanwhile; the operation is done once it is
+   * `RUNNING` again with the nodes gone, or failed once it is `FAILED`, or
+   * with `FAILED_PRECONDITION` when a node can't be launched, as an update's.
+   * Nodes that are being removed already aren't counted again. Nor is one
+   * whose instance is already being deleted, or was, for another reason: if it
+   * failed, didn't join the cluster, or was deleted outside the node pool, it
+   * is still replaced and the count stays. A removal can't be undone; raising
+   * the count launches new nodes.
+   *
+   * An instance that isn't a node of the node pool is refused with
+   * `BAD_REQUEST`, and none of the nodes is removed. While the node pool is
+   * `DELETING` or `FAILED`, or its nodes are being upgraded, the request is
+   * refused with `FAILED_PRECONDITION`, and so is one that would leave an
+   * autoscaled node pool fewer nodes than its minimum.
+   *
+   * It answers with an operation to wait on, whose result is the NodePool.
+   */
+  async removeNodes(request: RemoveNodesRequest, options?: CallOptions): Promise<Operation<NodePool, OperationMetadata>> {
+    if (!request.requestId) request = { ...request, requestId: newRequestId() };
+    const n0 = this.service.relativeName("name", request.name, ["kubernetes"]);
+    const p0 = pathValue("name", n0, "projects/*/regions/*/clusters/*/nodePools/*");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    const op = await this.service.call<LongrunningOperation>(
+      {
+        method: "POST",
+        path: `/v1beta1/${p0}:removeNodes`,
         body: request,
         idempotent: true,
       },
@@ -510,6 +551,25 @@ export interface ResizeNodePoolRequest {
   /**
    * A UUID; a repeat with the same id returns the first request's
    * operation instead of resizing the node pool again.
+   */
+  requestId?: string;
+}
+
+/** The request for RemoveNodes. */
+export interface RemoveNodesRequest {
+  /** The node pool to remove nodes from. */
+  name?: string;
+  /**
+   * The instances of the nodes to remove, at least one, each by its full
+   * name,
+   * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.
+   * A node's `spec.providerID` in the cluster is
+   * `origincloud://projects/{project}/zones/{zone}/instances/{instance}`.
+   */
+  instances?: string[];
+  /**
+   * A UUID; a repeat with the same id returns the first request's
+   * operation instead of removing nodes again.
    */
   requestId?: string;
 }
