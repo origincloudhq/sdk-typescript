@@ -288,6 +288,47 @@ export class InstanceClient {
   }
 
   /**
+   * Returns a piece of what an instance's guest wrote to its first serial
+   * port, `ttyS0`: the boot loader's, the kernel's and cloud-init's output,
+   * and anything else the guest prints there. It is recorded whether or not
+   * anyone reads it, from the moment the instance starts.
+   *
+   * Each start of the instance begins a new recording, and so does a move
+   * to another host. A reboot from inside the guest doesn't. The current
+   * recording is kept while the instance runs, and the one before it for 24
+   * hours after it ended; the last 768 KiB to 1 MiB of each are kept, older
+   * output drops out. A stopped instance's last recording stays readable
+   * for 24 hours. A terminated instance's output can't be read.
+   *
+   * To follow the output, ask again with `offset` set to the answer's
+   * `nextOffset` and the same `recording`. Once the recording has an
+   * `endTime` and nothing is left to read, ask without a recording to see
+   * the next one.
+   *
+   * What a guest prints is the guest's: it can hold passwords and keys, and
+   * terminal control sequences. Needs `compute.instance.get_serial_output`
+   * on the instance, which no viewer role holds. At most 60 requests a
+   * minute per instance; more are refused with `RESOURCE_EXHAUSTED`, HTTP
+   * 429 and the reason `RATE_LIMITED`, saying how long to wait. If the
+   * instance's host doesn't answer, the call fails with
+   * `SERVICE_UNAVAILABLE`, retryable, never with empty contents.
+   */
+  async getInstanceSerialOutput(request: GetInstanceSerialOutputRequest, options?: CallOptions): Promise<InstanceSerialOutput> {
+    const n0 = this.service.relativeName("name", request.name, ["compute"]);
+    const p0 = pathValue("name", n0, "projects/*/zones/*/instances/*/serialOutput");
+    if (n0 !== (request.name ?? "")) request = { ...request, name: n0 };
+    return this.service.call<InstanceSerialOutput>(
+      {
+        method: "GET",
+        path: `/v1beta1/${p0}`,
+        query: query(request, ["name"]),
+        idempotent: true,
+      },
+      options,
+    );
+  }
+
+  /**
    * Replaces an instance's user data, or removes it when `userData` is
    * empty. Only a `STOPPED` instance's user data changes; any other state
    * is refused with `FAILED_PRECONDITION`. The guest is served the new
@@ -828,6 +869,83 @@ export interface GetInstanceUserDataRequest {
    * `projects/{project}/zones/{zone}/instances/{instance}/userData`.
    */
   name?: string;
+}
+
+/**
+ * A piece of an instance's serial output: bytes of one recording, from
+ * `startOffset` up to `nextOffset`.
+ */
+export interface InstanceSerialOutput {
+  /**
+   * The serial output's resource name,
+   * `projects/{project}/zones/{zone}/instances/{instance}/serialOutput`.
+   */
+  name?: string;
+  /**
+   * The bytes the guest wrote, as it wrote them: not necessarily UTF-8, and
+   * possibly with terminal control sequences. Empty when nothing more has
+   * been written since `offset`.
+   */
+  contents?: string;
+  /**
+   * The recording the contents are from, an opaque identifier such as
+   * `sr-1a2b3c4d5e6f`.
+   */
+  recording?: string;
+  /**
+   * Where the contents begin, counted in bytes from the start of the
+   * recording.
+   */
+  startOffset?: string;
+  /** Where the contents end: the `offset` to ask for next to go on reading. */
+  nextOffset?: string;
+  /**
+   * Whether output between the requested `offset` and `startOffset` is
+   * gone: it dropped out of what is kept before it was read.
+   */
+  truncated?: boolean;
+  /**
+   * When the recording began: when the instance started, or arrived on its
+   * current host.
+   */
+  startTime?: string;
+  /** When the recording ended; not set while the instance runs on it. */
+  endTime?: string;
+  /**
+   * The instance's recording before this one, while it may still be kept;
+   * empty otherwise. After a long stop it can be named although it is gone,
+   * and reading it is then refused with `NOT_FOUND`.
+   */
+  previousRecording?: string;
+}
+
+/** The request for GetInstanceSerialOutput. */
+export interface GetInstanceSerialOutputRequest {
+  /**
+   * The serial output to read,
+   * `projects/{project}/zones/{zone}/instances/{instance}/serialOutput`.
+   */
+  name?: string;
+  /**
+   * The recording to read, as an earlier answer's `recording` or
+   * `previousRecording` named it. Empty: the current recording, or the
+   * last one if the instance doesn't run. A recording that is no longer
+   * kept is refused with `NOT_FOUND`.
+   */
+  recording?: string;
+  /**
+   * Where to start reading, in bytes from the start of the recording, as an
+   * earlier answer's `nextOffset` gave it. Not set: the recording's last
+   * `maxBytes`. An offset whose output is no longer kept starts at the
+   * oldest kept byte instead, and the answer is `truncated`; one after the
+   * recording's end is refused with `INVALID_ARGUMENT`, naming `offset`.
+   */
+  offset?: string;
+  /**
+   * The most bytes to return, at most 262144; 65536 when not set. Larger is
+   * refused with `INVALID_ARGUMENT`, naming `maxBytes`.
+   */
+  maxBytes?: number;
 }
 
 /** The request for SetInstanceUserData. */
