@@ -69,7 +69,7 @@ export interface PriceList {
    * `networkLoadBalancer`, `healthCheck`, `objectstorage_storage`,
    * `objectstorage_request_write`, `objectstorage_request_read`,
    * `objectstorage_egress`, `kubernetes_cluster`, `database_node`,
-   * `database_storage`.
+   * `database_storage`, `database_backup_storage`.
    */
   families?: PriceFamily[];
 }
