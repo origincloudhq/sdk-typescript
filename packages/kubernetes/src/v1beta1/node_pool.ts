@@ -286,8 +286,9 @@ export interface NodePool {
    */
   instanceType?: string;
   /**
-   * How many nodes the pool keeps. 0, or left out, keeps the pool without
-   * nodes. Lowering it removes nodes; raising it launches more.
+   * How many nodes the pool keeps, at most 100; a larger value is refused
+   * with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes.
+   * Lowering it removes nodes; raising it launches more, a few at a time.
    *
    * While `autoscaling` is on, the count is the autoscaler's. It may be left
    * out at creation, and one outside the minimum and the maximum is moved to
@@ -432,7 +433,10 @@ export type NodePool_State = (typeof NodePool_State)[keyof typeof NodePool_State
 export interface NodePool_Autoscaling {
   /** The fewest nodes the pool keeps, 0 or more. */
   minNodeCount?: number;
-  /** The most nodes the pool keeps, at least `minNodeCount`. */
+  /**
+   * The most nodes the pool keeps, at least `minNodeCount` and at most
+   * 100. A larger value is refused with `BAD_REQUEST`.
+   */
   maxNodeCount?: number;
   /**
    * How long a node must be unneeded before the autoscaler removes it, in
@@ -576,7 +580,7 @@ export interface ResizeNodePoolRequest {
   name?: string;
   /**
    * The node count to give the pool, within its autoscaling's minimum and
-   * maximum.
+   * maximum, and at most 100. A larger value is refused with `BAD_REQUEST`.
    */
   nodeCount?: number;
   /**
