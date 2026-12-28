@@ -23,6 +23,22 @@ export interface OrganizationQuota {
   maxHostedZones?: string;
   /** The most DNS record sets, summed over every hosted zone. */
   maxRecordSets?: string;
+  /**
+   * The most managed databases, in every state until they are gone.
+   * Checked for each region on its own.
+   */
+  maxDatabases?: string;
+  /**
+   * The most vCPUs of managed databases, summed over all their nodes: a
+   * database with a standby counts twice. Checked for each region on its own.
+   */
+  maxDatabaseVcpu?: string;
+  /**
+   * The most GiB of managed databases' storage, summed over all their nodes:
+   * a database with a standby counts twice. Checked for each region on its
+   * own.
+   */
+  maxDatabaseStorageGib?: string;
   /** How much of each limit the organization's projects use together. */
   usage?: QuotaUsage;
 }
@@ -64,6 +80,23 @@ export interface ProjectQuota {
    * means no budget.
    */
   maxRecordSets?: string;
+  /**
+   * The most managed databases, in every state until they are gone; unset
+   * means no budget. Checked for each region on its own.
+   */
+  maxDatabases?: string;
+  /**
+   * The most vCPUs of managed databases, summed over all their nodes: a
+   * database with a standby counts twice; unset means no budget. Checked for
+   * each region on its own.
+   */
+  maxDatabaseVcpu?: string;
+  /**
+   * The most GiB of managed databases' storage, summed over all their nodes:
+   * a database with a standby counts twice; unset means no budget. Checked
+   * for each region on its own.
+   */
+  maxDatabaseStorageGib?: string;
   /** How much of each budget the project uses. */
   usage?: QuotaUsage;
 }
@@ -71,7 +104,8 @@ export interface ProjectQuota {
 /**
  * How many of each kind of resource are held. Counted continuously, so a
  * resource just created or deleted can take up to half a minute to show;
- * a limit is enforced on the exact count.
+ * a limit is enforced on the exact count. Managed databases aren't counted
+ * here yet: a create past one of their limits is refused naming the usage.
  */
 export interface QuotaUsage {
   /** Instances that aren't terminated. */
