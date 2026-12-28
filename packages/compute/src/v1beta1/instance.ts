@@ -489,6 +489,14 @@ export interface Instance {
    * it runs, with no restart. False when left unset at launch.
    */
   serialConsoleEnabled?: boolean;
+  /**
+   * The full name of the resource an Origin Cloud service runs the instance
+   * for, such as the database it is a server of,
+   * `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`.
+   * Empty for every instance a service doesn't run. Set by LaunchInstance,
+   * and never changed.
+   */
+  owner?: string;
 }
 
 /** Where the instance is in its lifecycle. */
@@ -742,6 +750,13 @@ export interface LaunchInstanceRequest {
    * `launchTemplateData`.
    */
   launchTemplate?: string;
+  /**
+   * The full name of the resource the instance is launched for, in the
+   * instance's region. Only an Origin Cloud service sets it, for a resource
+   * of its own such as a database; from anyone else it is refused with
+   * `INVALID_ARGUMENT`. The instance shows it as its `owner`.
+   */
+  owner?: string;
 }
 
 /** The request for UpdateInstance. */
