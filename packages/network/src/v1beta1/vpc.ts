@@ -169,9 +169,10 @@ export interface Vpc {
   ipv4CidrBlock?: string;
   /**
    * The private IPv6 range, unique local space (RFC 4193) from `/48` to
-   * `/60`, overlapping none of the organization's other VPCs. A globally
-   * routable `/56` from the zone's pool when left empty. Each subnet gets a
-   * range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`.
+   * `/60`, overlapping none of the organization's other VPCs, nor the range
+   * reserved for the platform's own services. A globally routable `/56` from
+   * the zone's pool when left empty. Each subnet gets a range 16 bits longer:
+   * a `/64` of a `/48`, a `/72` of a `/56`.
    */
   ipv6CidrBlock?: string;
   /** The prefix length of every subnet's IPv4 range. */
