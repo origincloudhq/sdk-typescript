@@ -66,6 +66,11 @@ export class PermissionClient {
    * resources only as far as bindings on the whole project go: name the
    * resource in `fullResourceName` to have it answered as a call on that
    * resource is. A permission the catalog doesn't name is never held.
+   *
+   * A permission held only through a role binding with a condition is in the
+   * answer only when the condition holds for `context`, at the time of the
+   * test. A condition on any key but `request.time` that `context` has no
+   * value for doesn't hold.
    */
   async testIamPermissions(request: TestIamPermissionsRequest, options?: CallOptions): Promise<TestIamPermissionsResponse> {
     const n0 = this.service.relativeName("resource", request.resource, ["*"]);
@@ -104,6 +109,16 @@ export interface Permission {
    * reveal the secrets passed in it.
    */
   description?: string;
+  /**
+   * The condition keys that a call needing this permission can have a value
+   * for, such as `compute.instance`, the instance that a network interface is
+   * attached to. A condition on a role binding can compare them, and
+   * `TestIamPermissionsRequest.context` can give them a value.
+   * ListConditionKeys says what each is. The keys that every call has,
+   * `request.time` among them, aren't listed here. Empty for a permission
+   * without a key of its own.
+   */
+  conditionKeys?: string[];
 }
 
 /** The request for GetPermission. */
@@ -150,6 +165,19 @@ export interface TestIamPermissionsRequest {
    * `resource` itself.
    */
   fullResourceName?: string;
+  /**
+   * What to say of the call to test: a value for each condition key, by the
+   * key as `Permission.condition_keys` writes it, such as the full name of an
+   * instance for `compute.instance`. The answer is then what a call with
+   * these values is allowed. A permission is tested only with its own
+   * `conditionKeys`, so one request can test permissions with different
+   * keys. `BAD_REQUEST` when a key isn't one ListConditionKeys lists, when a
+   * value isn't of the key's type, or when a key starts with `request.`:
+   * those are facts about the call itself, and `request.time` is the time of
+   * the test. A resource named here need not exist, and the answer doesn't
+   * say whether it does. Empty to test a call without any of these values.
+   */
+  context?: Record<string, string>;
 }
 
 /** The response for TestIamPermissions. */
