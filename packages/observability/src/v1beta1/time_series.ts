@@ -7,11 +7,12 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  * Calls MetricService.
  *
  * The metrics the platform collects for a project's compute instances, health
- * checks, volumes, network interfaces, network load balancers and Object
- * Storage buckets, and the list of them: CPU time, a health check's history, a
- * burst instance's CPU credits, network traffic, volume reads and writes, a
- * load balancer's connections, bytes and targets' health, and a bucket's
- * requests, traffic and stored bytes.
+ * checks, volumes, network interfaces, network load balancers, Object Storage
+ * buckets and managed databases, and the list of them: CPU time, a health
+ * check's history, a burst instance's CPU credits, network traffic, volume
+ * reads and writes, a load balancer's connections, bytes and targets' health,
+ * a bucket's requests, traffic and stored bytes, and a database's
+ * transactions, connections, logins, CPU time, reads, writes and storage.
  *
  * A metric is named `{service host}/{resource type}/{measure}`, such as
  * `network.origincloudapis.eu/network_load_balancer/new_connections`: the
@@ -52,6 +53,10 @@ import { type CallOptions, type Client, type Service, pathValue, query } from "@
  * stored bytes are a counter of byte-seconds, sampled at least every 5
  * minutes: a period's `INCREASE` divided by 2^30 and by the period's seconds
  * is the average GiB stored in it.
+ *
+ * A database's metrics are one series each. Its counters go on when the
+ * database restarts or moves to another server. A period in which the
+ * database wasn't measured has no point.
  */
 export class MetricClient {
   /**
@@ -199,8 +204,10 @@ export interface QueryTimeSeriesRequest {
    * `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`,
    * a target,
    * `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`,
-   * or a bucket,
-   * `//objectstorage.origincloudapis.eu/projects/{project}/regions/{region}/buckets/{bucket}`.
+   * a bucket,
+   * `//objectstorage.origincloudapis.eu/projects/{project}/regions/{region}/buckets/{bucket}`,
+   * or a database,
+   * `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`.
    * More than 20, one named twice, or one outside `parent` is refused with
    * `INVALID_ARGUMENT`. In REST, repeat the query parameter: `resources=…&resources=…`.
    */
