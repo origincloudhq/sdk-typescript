@@ -392,6 +392,20 @@ export interface NodePool {
    * refused with `FAILED_PRECONDITION`.
    */
   upgrade?: NodePool_Upgrade;
+  /**
+   * The node pool's nodes, the first launched first. Reading them needs no
+   * permission on the instances. A node is listed from when its instance has
+   * a name until the instance is gone, so there may be fewer than
+   * `nodeCount` while nodes are launched, and more while some are removed.
+   *
+   * A node that `RemoveNodes` or the node pool's deletion chose is `REMOVING`
+   * at once. Any other change of an instance shows once the platform next
+   * looks: within seconds while the node pool is `PROVISIONING`, `UPDATING`
+   * or `DELETING`, and within about a minute while it is `RUNNING` or its
+   * upgrade is paused. While the platform can't read the instances, and in a
+   * `FAILED` node pool, the nodes are as they were last seen.
+   */
+  nodes?: NodePool_Node[];
 }
 
 /** Where the node pool is in its lifecycle. */
@@ -474,6 +488,48 @@ export const NodePool_Upgrade_State = {
 
 /** Where an upgrade stands. */
 export type NodePool_Upgrade_State = (typeof NodePool_Upgrade_State)[keyof typeof NodePool_Upgrade_State];
+
+/** A node of a node pool: its instance, and where it stands. */
+export interface NodePool_Node {
+  /**
+   * The node's instance, by its full name,
+   * `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`,
+   * as `RemoveNodes` takes it.
+   */
+  instance?: string;
+  /** Where the node stands. */
+  state?: NodePool_Node_State;
+}
+
+/** Where a node stands. */
+export const NodePool_Node_State = {
+  /** Not set. */
+  STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
+  /** Its instance is starting, or hasn't registered in the cluster yet. */
+  PROVISIONING: "PROVISIONING",
+  /** Its instance is running and has registered in the cluster. */
+  RUNNING: "RUNNING",
+  /**
+   * Its instance was stopped, or is stopping. The node keeps its place in
+   * the node pool: no other is launched for it.
+   */
+  STOPPED: "STOPPED",
+  /**
+   * It leaves the node pool: `RemoveNodes`, a lower node count, an
+   * upgrade or the node pool's deletion chose it. It is this from then
+   * on, while it is drained and until its instance is gone.
+   */
+  REMOVING: "REMOVING",
+  /**
+   * Its instance failed, or didn't register in the cluster within 20
+   * minutes of its launch. The instance is deleted, and another launched
+   * in its place while the node pool needs it.
+   */
+  FAILED: "FAILED",
+} as const;
+
+/** Where a node stands. */
+export type NodePool_Node_State = (typeof NodePool_Node_State)[keyof typeof NodePool_Node_State];
 
 /**
  * A Kubernetes taint on a node: a workload is scheduled on the node, or
