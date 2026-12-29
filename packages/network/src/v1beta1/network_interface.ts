@@ -215,6 +215,13 @@ export interface NetworkInterface {
    * console shows.
    */
   tags?: Record<string, string>;
+  /**
+   * The full name of the network interface attachment that holds the
+   * interface, on the compute service; empty while there is none.
+   */
+  attachment?: string;
+  /** Where that attachment is; unset while there is none. */
+  attachmentState?: NetworkInterface_AttachmentState;
 }
 
 /** Whether an interface is in use. */
@@ -229,6 +236,38 @@ export const NetworkInterface_State = {
 
 /** Whether an interface is in use. */
 export type NetworkInterface_State = (typeof NetworkInterface_State)[keyof typeof NetworkInterface_State];
+
+/**
+ * Where the attachment that holds the interface is, as the compute
+ * service's `NetworkInterfaceAttachment` has it in its `state`.
+ */
+export const NetworkInterface_AttachmentState = {
+  /**
+   * Not set: the interface has no attachment, or its state isn't known
+   * here for a moment.
+   */
+  ATTACHMENT_STATE_UNSPECIFIED: "ATTACHMENT_STATE_UNSPECIFIED",
+  /** The attachment is `CREATING`. */
+  ATTACHMENT_CREATING: "ATTACHMENT_CREATING",
+  /** The attachment is `ATTACHING`. */
+  ATTACHMENT_ATTACHING: "ATTACHMENT_ATTACHING",
+  /** The attachment is `ATTACHED`. */
+  ATTACHMENT_ATTACHED: "ATTACHMENT_ATTACHED",
+  /** The attachment is `DETACHING`. */
+  ATTACHMENT_DETACHING: "ATTACHMENT_DETACHING",
+  /** The attachment is `RELEASING`. */
+  ATTACHMENT_RELEASING: "ATTACHMENT_RELEASING",
+  /** The attachment is `RELEASE_ABANDONED`: the interface may stay held. */
+  ATTACHMENT_RELEASE_ABANDONED: "ATTACHMENT_RELEASE_ABANDONED",
+  /** The attachment is `FAILED`. */
+  ATTACHMENT_FAILED: "ATTACHMENT_FAILED",
+} as const;
+
+/**
+ * Where the attachment that holds the interface is, as the compute
+ * service's `NetworkInterfaceAttachment` has it in its `state`.
+ */
+export type NetworkInterface_AttachmentState = (typeof NetworkInterface_AttachmentState)[keyof typeof NetworkInterface_AttachmentState];
 
 /** The request for GetNetworkInterface. */
 export interface GetNetworkInterfaceRequest {
