@@ -12,6 +12,7 @@ import {
   query,
   selectBinding,
 } from "@origincloud/core";
+import type { ConditionKey_Operator } from "./condition_key.js";
 
 /**
  * Calls RoleBindingService.
@@ -26,10 +27,11 @@ import {
  * `iam.role.assign` in one project can manage that project's bindings, and
  * no other. A binding can be limited further, to a list of resources
  * within its organization or project, such as one of its service
- * accounts. A member's access is the union of its bindings. Each binding
- * is managed on its own, so creating, updating or deleting one never
- * touches another, whoever made it. Of a binding, only `resources` can
- * change; its member, role and parent never do.
+ * accounts, and by a condition. A member's access is the union of its
+ * bindings. Each binding is managed on its own, so creating, updating or
+ * deleting one never touches another, whoever made it. Of a binding, only
+ * `resources` and the clauses of its `condition` can change; its member,
+ * role and parent never do.
  *
  * A binding's `resources` lists the full names of the resources it grants
  * its role on, such as one secret of a project. A binding with `resources`
@@ -41,6 +43,13 @@ import {
  * binding, and a resource created later under the same name is covered by
  * it again. Only some kinds of resource can be listed; a service that
  * offers per-resource access says which of its resources can.
+ *
+ * A binding's `condition` holds clauses about the call it is asked to
+ * allow. The binding grants only while every clause holds: only for
+ * instances of one project, say, or only until a given time. Each clause
+ * compares one condition key, a fact about the call, with the values it
+ * lists. A binding without a condition grants whatever the call. For
+ * "either of two conditions", create two bindings.
  *
  * A member is named by its full name, one of:
  * - `//iam.origincloudapis.eu/users/{user}`: a user, by the id of their
@@ -197,17 +206,28 @@ export class RoleBindingClient {
    * counts for any parent, one held on a project only for that project. A
    * binding with `resources` needs every permission of the role on each
    * resource it lists: a permission held on the resource's scope counts,
-   * and so does one held through a binding that lists the resource.
+   * and so does one held through a binding that lists the resource. A
+   * permission the caller holds only under a condition counts only for a
+   * binding whose condition is as narrow or narrower: for each clause of
+   * the caller's binding, the new one needs a clause on the same key that
+   * lets nothing more through. For each permission, one binding of the
+   * caller has to cover the parent, `resources` and `condition` together.
    * Refused with `NOT_FOUND` when `member` names a user without an enabled
    * account or a service account of another organization.
    * Refused with `CONFLICT` when the member already holds the role under
-   * that parent with the same `resources`; a binding with other `resources`
-   * stands beside it. Refused
+   * that parent with the same `resources` and `condition`; a binding that
+   * differs in either stands beside it. Refused
    * with `BAD_REQUEST`, naming the entry, when an entry of `resources` isn't
    * a full name, is a resource of a kind that can't be listed, is outside
    * the parent, or is listed twice; when
    * `resources` has more than 100 entries, or lists a kind of resource
-   * none of the role's permissions applies to. Refused with `BAD_REQUEST`
+   * none of the role's permissions applies to. Refused with `BAD_REQUEST`,
+   * naming the part of the clause, when `condition` breaks a rule of
+   * Condition or Clause. A resource or project a condition names isn't
+   * looked up: whether it exists is neither checked nor said. Refused with
+   * `BAD_REQUEST` on `condition` when the role is
+   * `roles/iam.service-account-token-creator`, which can't be granted under
+   * a condition. Refused with `BAD_REQUEST`
    * when the member is a deleted service account, names no service agent
    * the platform has, or is a service agent and the role isn't one its
    * service needs. To let a member get an access token for one service
@@ -218,16 +238,16 @@ export class RoleBindingClient {
    * that verified the address is bound, as above. If no enabled account has
    * verified it, the binding is created `PENDING` and an invitation email
    * is sent to the address. That also needs `iam.member.create` on the
-   * organization, and is refused with `BAD_REQUEST` when `resources` is
-   * set. An address more than one account has verified is refused with
+   * organization, and is refused with `BAD_REQUEST` when `resources` or
+   * `condition` is set. An address more than one account has verified is refused with
    * `CONFLICT`.
    *
    * With `member` set to `user:{email}` under a project, the binding is
    * always created `PENDING` and an invitation email is sent to the
    * address, whether or not an account has verified it. That needs
    * `iam.member.create` on the project as well, checked before the address
-   * is looked up, and is refused with `BAD_REQUEST` when `resources` is
-   * set.
+   * is looked up, and is refused with `BAD_REQUEST` when `resources` or
+   * `condition` is set.
    *
    * A pending binding is refused with `CONFLICT` when the address already
    * holds a pending binding of the role under the same parent. Repeated
@@ -271,8 +291,8 @@ export class RoleBindingClient {
 
   /**
    * Removes a role binding. Needs `iam.role.revoke` on its parent and
-   * every permission of the role there, as
-   * CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
+   * every permission of the role there, under its condition if it has one,
+   * as CreateRoleBinding does. Refused with `CONFLICT`, removing nothing,
    * when it is the organization's last organization-wide binding of
    * `roles/owner`: bind another owner first. Deleting a pending binding
    * withdraws the invitation: signing up with its address afterwards
@@ -312,30 +332,33 @@ export class RoleBindingClient {
   }
 
   /**
-   * Replaces the list of resources a binding is limited to, and answers
-   * with the binding as it is now. `updateMask` must be `resources`: no
-   * other field of a binding can change. The new list replaces the old one
-   * at once: the member keeps the role on every entry in both throughout,
-   * gains it on the entries added and loses it on those removed. An empty
-   * list widens the binding to its whole parent. The new list is checked as
-   * on CreateRoleBinding, and refused with `BAD_REQUEST` for the same
-   * entries.
+   * Changes what a binding is limited to, and answers with the binding as
+   * it is now. `updateMask` names `resources`, `condition` or both: no
+   * other field of a binding can change.
+   *
+   * `resources` replaces the list of resources: the member keeps the role
+   * on every entry in both lists throughout, gains it on the entries added
+   * and loses it on those removed. An empty list widens the binding to its
+   * whole parent. `condition` replaces all clauses of the binding's
+   * condition at once. A binding never gains or loses its condition:
+   * `condition` is refused with `BAD_REQUEST` for a binding without one,
+   * and when it is absent or has no clauses; create another binding
+   * instead. What is new is checked as on CreateRoleBinding, and refused
+   * with `BAD_REQUEST` for the same entries and clauses.
    *
    * Needs `iam.role.assign` on the binding's parent, and every permission
-   * of the role on each resource of the new list and of the old one, as
-   * CreateRoleBinding and DeleteRoleBinding need: a permission held on the
-   * parent counts, and so does one held through a binding that lists the
-   * resource; for a binding on its whole parent, only one held there
-   * counts. Refused with `NOT_FOUND` when the parent has no such binding,
+   * of the role under what the binding was limited to and under what it is
+   * limited to now, as CreateRoleBinding and DeleteRoleBinding need.
+   * Refused with `NOT_FOUND` when the parent has no such binding,
    * and with `BAD_REQUEST` when `updateMask` is empty or names
-   * another field, and for a pending binding, which is on the whole
-   * organization until it is active. Refused with `CONFLICT`, naming it,
+   * another field, and for a pending binding, which is on its whole
+   * parent until it is active. Refused with `CONFLICT`, naming it,
    * when another binding of the role to the member under the same parent
-   * already has the new list, or, for an empty list, is on the whole
-   * parent. Recorded in the audit log, naming the
-   * entries added and removed, unless the list stayed the same. Repeated
-   * under its `requestId`, the call answers with the binding as it is now
-   * and changes nothing.
+   * already has the same resources and condition, and when another request
+   * changed the binding meanwhile. Recorded in the audit log, naming the
+   * entries added and removed and the clauses before and after, unless
+   * nothing changed. Repeated under its `requestId`, the call answers with
+   * the binding as it is now and changes nothing.
    */
   async updateRoleBinding(request: UpdateRoleBindingRequest, options?: CallOptions): Promise<RoleBinding> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
@@ -375,9 +398,11 @@ export class RoleBindingClient {
 
 /**
  * One role granted to one member, on its parent: an organization, or one
- * of its projects. Optionally only on a list of resources there. Only
- * its list of resources can be changed, with UpdateRoleBinding; to change
- * anything else, delete the binding and create another.
+ * of its projects. Optionally only on a list of resources there, and only
+ * under a condition. Only its list of resources and its condition's clauses
+ * can be changed, with UpdateRoleBinding; to change anything else, delete
+ * the binding and create another. Copy a binding with its `condition`:
+ * without it, the copy grants more.
  */
 export interface RoleBinding {
   /**
@@ -433,9 +458,17 @@ export interface RoleBinding {
    * parent. Each entry must be a resource in the binding's parent, of a
    * kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed,
    * and the binding covers a resource created later under the same name.
-   * The one field UpdateRoleBinding changes.
+   * UpdateRoleBinding can change it.
    */
   resources?: string[];
+  /**
+   * What has to hold for the binding to grant. Absent: it grants whatever
+   * the call. Never set on a pending binding. UpdateRoleBinding can replace
+   * its clauses, and never adds or removes the condition itself. Whatever it
+   * says, it never grants what leaves its member access after the call, such
+   * as creating a key or a project: that needs a binding without a condition.
+   */
+  condition?: Condition;
 }
 
 /** Whether the binding grants its role yet. */
@@ -453,6 +486,60 @@ export const RoleBinding_State = {
 
 /** Whether the binding grants its role yet. */
 export type RoleBinding_State = (typeof RoleBinding_State)[keyof typeof RoleBinding_State];
+
+/**
+ * What has to hold for a role binding to grant: all of its clauses. A
+ * clause whose key the call has no value for doesn't hold.
+ */
+export interface Condition {
+  /**
+   * The clauses, 1 to 10, no two alike. Answered sorted by key, operator
+   * and values. There is no "or" between them: that is two bindings.
+   */
+  clauses?: Clause[];
+}
+
+/** One comparison of a fact about the call with the values listed. */
+export interface Clause {
+  /**
+   * The condition key: which fact about the call is compared. Each key has
+   * one type of value. Every permission of the binding's role must have a
+   * value for the key. The keys:
+   * - `request.time`: when the call is made. Every permission has it. Takes
+   *   `BEFORE` and `AFTER`.
+   * - `compute.instance`: the instance a network interface is attached to.
+   *   `network.interface.attach` has it. Takes `EQUALS` and
+   *   `UNDER`.
+   * - `compute.instance.owner.database`: the database that instance is run
+   *   for, if it is run for one. `network.interface.attach` has it. Takes
+   *   `EQUALS` and `UNDER`.
+   * - `network.interface`: the network interface attached to an instance.
+   *   `compute.instance.attach_network_interface` has it. Takes
+   *   `EQUALS` and `UNDER`.
+   */
+  key?: string;
+  /**
+   * How the key's value is compared with `values`: one of the operators the
+   * key takes.
+   * - `EQUALS`: it is one of `values`, 1 to 100 full resource names of the
+   *   key's type.
+   * - `UNDER`: it is a resource in one of the projects in `values`, 1 to 100
+   *   full names, `//resourcemanager.origincloudapis.eu/projects/{project}`.
+   * - `BEFORE`: it is earlier than the one time in `values`.
+   * - `AFTER`: it is the one time in `values` or later.
+   *
+   * `OPERATOR_UNSPECIFIED` is refused on create and update. It is answered
+   * for a comparison this version of the API doesn't know: such a binding
+   * grants nothing.
+   */
+  operator?: ConditionKey_Operator;
+  /**
+   * What the key's value is compared with, each listed once. For a key of a
+   * resource, full names, spelled as the resource's own name is. For a time,
+   * RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.
+   */
+  values?: string[];
+}
 
 /** The request for GetRoleBinding. */
 export interface GetRoleBindingRequest {
@@ -522,7 +609,7 @@ export interface CreateRoleBindingRequest {
   parent?: string;
   /**
    * The binding to create: its member and role, and optionally its list
-   * of resources.
+   * of resources and its condition.
    */
   roleBinding?: RoleBinding;
   /**
@@ -536,11 +623,11 @@ export interface CreateRoleBindingRequest {
 /** The request for UpdateRoleBinding. */
 export interface UpdateRoleBindingRequest {
   /**
-   * The binding to change, by its `name`, with the list of resources to
-   * limit it to in `resources`. Its other fields are ignored.
+   * The binding to change, by its `name`, with the new value of each field
+   * `updateMask` names. Its other fields are ignored.
    */
   roleBinding?: RoleBinding;
-  /** The fields to change: `resources`, the only field that can. */
+  /** The fields to change: `resources`, `condition` or both. */
   updateMask?: string;
   /**
    * A UUID. A repeat of the request with the same `requestId` within a
