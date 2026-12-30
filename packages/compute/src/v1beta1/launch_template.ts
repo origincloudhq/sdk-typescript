@@ -476,8 +476,12 @@ export interface LaunchTemplateData {
    */
   tags?: Record<string, string>;
   /**
-   * The instance's network interfaces, in device order, the boot interface
-   * first; at most one today. Left empty, the instance gets one interface
+   * The instance's network interfaces, in the order of their
+   * `deviceIndex`, the primary first: at most the instance type's
+   * `maxNetworkInterfaces`. New ones and existing ones can be mixed; an
+   * existing one is named once. A launch is refused for interfaces in
+   * different VPCs whose address ranges overlap, and checks the number
+   * against the type it launches. Left empty, the instance gets one interface
    * created from an empty spec: in the project's default subnet, with the
    * VPC's default security group.
    */
