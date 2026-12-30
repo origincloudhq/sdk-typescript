@@ -103,9 +103,9 @@ export class HostedZoneClient {
    * Creates a hosted zone, empty. A public zone starts
    * `PENDING_VERIFICATION`, with the token to publish in `challenge`; a
    * private zone starts `ACTIVE`. Refused with `BAD_REQUEST` for a name the
-   * platform keeps for itself, or once the project's or organization's
-   * quota of zones is used up, and with `PAYMENT_METHOD_REQUIRED` while the
-   * project has no valid billing.
+   * platform keeps for itself, with `QUOTA_EXCEEDED` once the project's or
+   * organization's quota of zones is used up, and with
+   * `PAYMENT_METHOD_REQUIRED` while the project has no valid billing.
    */
   async createHostedZone(request: CreateHostedZoneRequest, options?: CallOptions): Promise<HostedZone> {
     if (!request.requestId) request = { ...request, requestId: newRequestId() };
