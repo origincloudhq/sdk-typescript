@@ -188,6 +188,11 @@ export interface InstanceType {
    * burst.
    */
   networkBurstBandwidthMbit?: number;
+  /**
+   * The most network interfaces an instance of the type can have, its
+   * primary one included.
+   */
+  maxNetworkInterfaces?: number;
 }
 
 /** How a type's vCPUs are allocated. */
