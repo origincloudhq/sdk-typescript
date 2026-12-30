@@ -79,8 +79,8 @@ export class HealthCheckClient {
 
   /**
    * Creates a health check on an instance. Refused with `BAD_REQUEST`
-   * naming `ipv4Address` when it isn't an address of the instance, and
-   * naming `quota` when the instance holds its quota of health checks
+   * naming `ipv4Address` when it isn't an address of the instance, and with
+   * `QUOTA_EXCEEDED` when the instance holds its quota of health checks
    * already.
    */
   async createHealthCheck(request: CreateHealthCheckRequest, options?: CallOptions): Promise<HealthCheck> {
