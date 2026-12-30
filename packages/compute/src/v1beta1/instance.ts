@@ -408,10 +408,12 @@ export interface Instance {
    */
   bootVolume?: BootVolume;
   /**
-   * The network interfaces' full names, in device order, the boot
-   * interface first; exactly one today. Each is an existing interface in the instance's
-   * project and zone that nothing else holds, created with the network
-   * service: its subnet and security groups are the instance's.
+   * The network interfaces' full names, in the order of their
+   * `deviceIndex`, the primary first: at least one, and at most the
+   * instance type's `maxNetworkInterfaces`. Each is an existing interface
+   * in the instance's project and zone that nothing else holds, created
+   * with the network service, and is named once. Interfaces in different
+   * VPCs whose address ranges overlap are refused.
    * Terminating the instance releases it, and it stays. An instance
    * launched from a recipe with an interface spec, or before interfaces
    * were named at launch, shows the interface created for it once it
@@ -545,7 +547,7 @@ export const Instance_State = {
   /** Not set. */
   STATE_UNSPECIFIED: "STATE_UNSPECIFIED",
   /**
-   * Its boot volume and network interface are being created; it starts
+   * Its boot volume and network interfaces are being created; it starts
    * on its own once they are ready.
    */
   INITIALIZING: "INITIALIZING",
@@ -747,7 +749,7 @@ export interface CreateInstanceRequest {
   parent?: string;
   /**
    * The instance to launch: its type, its image or image family, its key
-   * pair and its network interface, and optionally its login user, boot
+   * pair and its network interfaces, and optionally its login user, boot
    * volume and tags.
    */
   instance?: Instance;
