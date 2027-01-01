@@ -600,7 +600,10 @@ export interface InterfaceAddresses {
   networkInterface?: string;
   /** Its private IPv4 address. */
   ipv4Address?: string;
-  /** Its IPv6 address. */
+  /**
+   * Its IPv6 address. Empty for an interface that has IPv4 alone, which an
+   * Origin Cloud service can make.
+   */
   ipv6Address?: string;
 }
 
