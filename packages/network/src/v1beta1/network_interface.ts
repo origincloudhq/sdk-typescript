@@ -190,7 +190,11 @@ export interface NetworkInterface {
   sourceAddressCheck?: boolean;
   /** The interface's private IPv4 address. */
   ipv4Address?: string;
-  /** The interface's IPv6 address. */
+  /**
+   * The interface's IPv6 address. Empty for an interface that has IPv4 alone,
+   * which an Origin Cloud service can make. Every interface you create has
+   * one.
+   */
   ipv6Address?: string;
   /** Whether the interface is in use. */
   state?: NetworkInterface_State;
