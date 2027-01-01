@@ -322,8 +322,8 @@ export interface NetworkLoadBalancer {
   zonalParts?: ZonalPart[];
   /**
    * The name the network load balancer is reached by, which answers with the
-   * address of each zonal part that has a healthy target. Empty until the
-   * name is published.
+   * address of each zonal part that has a healthy target, or of every zonal
+   * part while none has one. Empty until the name is published.
    */
   dnsName?: string;
   /** Where the network load balancer is in serving. */

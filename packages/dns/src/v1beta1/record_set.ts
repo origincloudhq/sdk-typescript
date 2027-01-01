@@ -266,8 +266,8 @@ export interface AliasRecordData {
   floatingIp?: string;
   /**
    * The full name of the network load balancer whose addresses the record
-   * set answers with: those of its zonal parts that are healthy now, as its
-   * own `dnsName` answers. Only in a public zone. The record set's TTL is
+   * set answers with: those of its zonal parts that are healthy now, or of
+   * all of them while none is, as its own `dnsName` answers. Only in a public zone. The record set's TTL is
    * 60 seconds, whatever `ttl` says, so that a zone that stops serving
    * leaves resolvers' caches within about a minute and a half.
    */
