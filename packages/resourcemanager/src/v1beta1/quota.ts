@@ -104,8 +104,7 @@ export interface ProjectQuota {
 /**
  * How many of each kind of resource are held. Counted continuously, so a
  * resource just created or deleted can take up to half a minute to show;
- * a limit is enforced on the exact count. Managed databases aren't counted
- * here yet: a create past one of their limits is refused naming the usage.
+ * a limit is enforced on the exact count.
  */
 export interface QuotaUsage {
   /** Instances that aren't terminated. */
@@ -128,4 +127,22 @@ export interface QuotaUsage {
    * answered all the same.
    */
   recordSets?: string;
+  /**
+   * Managed databases, in every state until they are gone, summed over every
+   * region; unset while they can't be counted, the other figures answered all
+   * the same.
+   */
+  databases?: string;
+  /**
+   * vCPUs of managed databases, summed over all their nodes in every region:
+   * a database with a standby counts twice; unset while they can't be
+   * counted, the other figures answered all the same.
+   */
+  databaseVcpu?: string;
+  /**
+   * GiB of managed databases' storage, summed over all their nodes in every
+   * region: a database with a standby counts twice; unset while it can't be
+   * counted, the other figures answered all the same.
+   */
+  databaseStorageGib?: string;
 }
