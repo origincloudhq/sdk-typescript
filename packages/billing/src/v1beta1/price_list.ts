@@ -63,7 +63,9 @@ export interface PriceList {
    * `network_nat_gateway`, `network_vpc_egress`, `network_vpc_ingress`,
    * `network_vpc_internal`, `storage_volume`, `storage_snapshot`,
    * `storage_host_local`, `observability_custom_metric`, `observability_api_request`,
-   * `observability_ingested_sample`, `dns_hosted_zone`, `dns_query`,
+   * `observability_ingested_sample`, `observability_log_ingested`,
+   * `observability_log_retained`, `observability_log_scanned`,
+   * `dns_hosted_zone`, `dns_query`,
    * `secretmanager_secret_version`, `secretmanager_access`, `kms_key_version`,
    * `kms_request`, `network_vpn_data_processed`, `network_vpn_connection`,
    * `networkLoadBalancer`, `healthCheck`, `objectstorage_storage`,
@@ -100,7 +102,8 @@ export interface Price {
   dimensions?: Record<string, string>;
   /**
    * What is counted: `seconds`, `gib_hours`, `gb` (decimal, 10^9 bytes),
-   * `metric_months`, `requests`, `samples` or `queries`.
+   * `gb_hours` (a decimal gigabyte kept for an hour), `metric_months`,
+   * `requests`, `samples` or `queries`.
    */
   unit_type?: string;
   /**
