@@ -201,7 +201,8 @@ export interface NetworkInterface {
   /**
    * The full name of the instance the interface is attached to, on the
    * compute service; empty while it is
-   * `AVAILABLE`. An instance attaches interfaces when it is launched.
+   * `AVAILABLE`, and always when `managedBy` is set. An instance attaches
+   * interfaces when it is launched.
    */
   instance?: string;
   /** When the network interface was created. */
@@ -221,11 +222,33 @@ export interface NetworkInterface {
   tags?: Record<string, string>;
   /**
    * The full name of the network interface attachment that holds the
-   * interface, on the compute service; empty while there is none.
+   * interface, on the compute service; empty while there is none, and always
+   * when `managedBy` is set.
    */
   attachment?: string;
   /** Where that attachment is; unset while there is none. */
   attachmentState?: NetworkInterface_AttachmentState;
+  /**
+   * The full name of the consent to place the interface in the subnet. Only
+   * Origin Cloud's own services name one, for an interface they place in your
+   * network: a request of anyone else's that sets it is refused with
+   * `INVALID_ARGUMENT`. A consent makes one interface: a repeated create
+   * returns that interface, whatever its `requestId`, and is refused with
+   * `FAILED_PRECONDITION` once the interface is deleted. It is never returned.
+   */
+  consent?: string;
+  /**
+   * The full name of the resource an Origin Cloud service placed the
+   * interface for, such as a managed database. Empty for every other
+   * interface. While it is set, `instance` and `attachment` stay empty: what
+   * the interface is attached to belongs to the service.
+   */
+  managedBy?: string;
+  /**
+   * The TCP ports the service answers on, when `managedBy` is set. Nothing
+   * else gets in, whatever the security groups allow.
+   */
+  servicePorts?: number[];
 }
 
 /** Whether an interface is in use. */
@@ -319,7 +342,8 @@ export interface CreateNetworkInterfaceRequest {
   networkInterface?: NetworkInterface;
   /**
    * A UUID; a repeat with the same id returns the first request's
-   * operation instead of creating a second network interface.
+   * operation instead of creating a second network interface. With a
+   * `consent`, the consent alone decides what a repeat is.
    */
   requestId?: string;
 }
